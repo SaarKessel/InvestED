@@ -6,7 +6,7 @@ import { Loader } from "@/components/ui/easyui/Loader";
 /** Sign-up / sign-in card shown in place of the composer until the user is signed in. */
 export function ChatAuthGate() {
   const { t } = useLanguage();
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, enterGuest } = useAuth();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,6 +36,10 @@ export function ChatAuthGate() {
       <button type="submit" disabled={busy} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader variant="arc" size={16} label={null} className="shrink-0" />}{t(mode === "in" ? "auth_submit_in" : "auth_submit_up")}</button>
       <button type="button" onClick={() => { setMode(mode === "in" ? "up" : "in"); setMessage(null); }} className="w-full py-2 text-center text-xs font-semibold text-primary hover:underline">{t(mode === "in" ? "auth_switch_up" : "auth_switch_in")}</button>
       <p className="text-center text-[11px] text-muted-foreground">{t("auth_why")}</p>
+      <div className="border-t border-border/60 pt-3">
+        <button type="button" onClick={enterGuest} data-testid="guest-enter" className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-primary/50 bg-background text-sm font-semibold text-primary transition-colors hover:bg-accent">{t("auth_guest_enter")}</button>
+        <p className="mt-2 text-center text-[11px] text-muted-foreground">{t("auth_guest_note")}</p>
+      </div>
     </form>
   );
 }

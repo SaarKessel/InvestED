@@ -104,7 +104,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   const historyRef = useRef<{ q: string; a: string }[]>([]);
   const navigate = useNavigate();
   const toolOpen = toolForPath(useLocation().pathname) !== null;
-  const { user, loading: authLoading, signOut } = useAuth();
+  const { user, guest, loading: authLoading, signOut, exitGuest } = useAuth();
   const examRef = useRef(newExamState());
   const memoryApi = useMemo(() => (user ? defaultMemoryApi(user.id) : undefined), [user]);
   const conversationId = useRef<string | null>(null);
@@ -220,6 +220,18 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
       } catch { /* history is best-effort; the chat keeps working */ }
     })();
   }, [messages, user]);
+  // Never back-save a conversation that started before the current sign-in:
+  // when the account changes, drop the old conversation id and mark the
+  // messages so far as already counted, so a guest or previous-account
+  // history is not retro-attributed to the newly signed-in user.
+  const conversationOwner = useRef<string | null>(null);
+  useEffect(() => {
+    const ownerId = user?.id ?? null;
+    if (conversationOwner.current === ownerId) return;
+    conversationOwner.current = ownerId;
+    conversationId.current = null;
+    savedCount.current = messages.length;
+  }, [user, messages]);
   const modes: SidebarMode[] = [
     { id: "learn", label: t("mode_learn"), prompt: t("mode_learn_prompt") },
     { id: "calc", label: t("mode_calc"), prompt: t("mode_calc_prompt") },
@@ -663,9 +675,15 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
         <div ref={endRef} className="scroll-mb-48" aria-hidden="true" />
       </div>
       {talk && <VoiceOrb accent={(() => { const last = [...messages].reverse().find((m) => m.role === "user"); return getAgent(last?.agent?.id ?? pickedAgent)?.color ?? null; })()} state={speakingIdx !== null ? "speaking" : isAnalyzing ? "thinking" : listening ? "listening" : (voiceError || speechNote || !SpeechCtor) ? "error" : "idle"} onClose={toggleTalk} onTapOrb={() => { if (speakingIdx !== null) { stopSpeaking(); setSpeakingIdx(null); } else toggleVoice(); }} onStopSpeech={() => { stopSpeaking(); setSpeakingIdx(null); }} speechLang={orbLang} onLang={changeVoiceLang} heard={heard} reply={(() => { const last = [...messages].reverse().find((m) => m.role === "copilot"); return last ? cleanForSpeech(last.text).slice(0, 280) : ""; })()} note={speechNote === "no_voice" ? t("speak_no_voice") : speechNote === "unsupported" ? t("speak_unsupported") : voiceNote} code={voiceError ? voiceCode : null} trace={voiceError ? voiceTrace : undefined} />}
-      {user && dotOpen && <DotLive ctx={{ navigate, setLanguage: (l) => setLanguage(l), setTheme: (th) => setTheme(th), askCopilot: async (q) => (await askCopilot(q)).response.text }} onClose={() => setDotOpen(false)} onFallback={() => { setDotOpen(false); if ((canSpeak || SpeechCtor) && !talkRef.current) toggleTalk(); }} />}
-      {!user && !authLoading && <><ChatAuthGate /><GateShowcase /></>}
-      {user && <div className={started ? "sticky bottom-0 bg-background/90 pb-3 pt-2 backdrop-blur" : ""}>
+      {(user || guest) && dotOpen && <DotLive ctx={{ navigate, setLanguage: (l) => setLanguage(l), setTheme: (th) => setTheme(th), askCopilot: async (q) => (await askCopilot(q)).response.text }} onClose={() => setDotOpen(false)} onFallback={() => { setDotOpen(false); if ((canSpeak || SpeechCtor) && !talkRef.current) toggleTalk(); }} />}
+      {!user && !guest && !authLoading && <><ChatAuthGate /><GateShowcase /></>}
+      {(user || guest) && <div className={started ? "sticky bottom-0 bg-background/90 pb-3 pt-2 backdrop-blur" : ""}>
+        {guest && !user && (
+          <p className="mb-2 text-center text-[11px] text-muted-foreground" data-testid="guest-banner">
+            {t("auth_guest_active")}{" "}
+            <button type="button" onClick={exitGuest} className="font-semibold text-primary hover:underline">{t("auth_guest_signin")}</button>
+          </p>
+        )}
         {consentAsk && !consented && (
           <div role="alertdialog" aria-label={t("file_consent_title")} className="mb-2 rounded-2xl border border-border bg-muted/50 p-3 text-xs leading-5" data-testid="file-consent">
             <p className="font-semibold">{t("file_consent_title")}</p>
