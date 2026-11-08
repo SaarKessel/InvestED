@@ -156,6 +156,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   const orbLang: OrbLang = voiceLang ?? (language === "he" ? "he" : "en");
   const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
   const [speechNote, setSpeechNote] = useState<SpeakResult | null>(null);
+  const [dotNeedsSignIn, setDotNeedsSignIn] = useState(false);
   const talkRef = useRef(false); talkRef.current = talk;
   const canSpeak = !!getSynth();
   function speakMessage(text: string, index: number | null) {
@@ -165,7 +166,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   const toggleVoiceRef = useRef<(() => void) | null>(null);
   const sendRef = useRef<((raw: string) => Promise<void>) | null>(null);
   function changeVoiceLang(l: OrbLang) { setVoiceLang(l); voiceLangRef.current = l; fallbackLang.current = null; if (listening) { dictated.current = ""; recognitionRef.current?.stop(); window.setTimeout(() => { if (talkRef.current) toggleVoiceRef.current?.(); }, 400); } }
-  function toggleTalk() { setHeard(""); if (talk) { setTalk(false); stopSpeaking(); setSpeakingIdx(null); recognitionRef.current?.stop(); } else { unlockSpeech(); setTalk(true); if (SpeechCtor && !listening) toggleVoice(); } }
+  function toggleTalk() { setHeard(""); if (talk) setDotNeedsSignIn(false); if (talk) { setTalk(false); stopSpeaking(); setSpeakingIdx(null); recognitionRef.current?.stop(); } else { unlockSpeech(); setTalk(true); if (SpeechCtor && !listening) toggleVoice(); } }
   useEffect(() => () => stopSpeaking(), []);
   useEffect(() => () => recognitionRef.current?.stop(), []);
   const wantListening = useRef(false);
@@ -674,8 +675,8 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
         {(isAnalyzing || fileBusy) && !streamingText && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader variant="arc" size={16} label={null} className="shrink-0" />{t("copilot_working")}</div>}
         <div ref={endRef} className="scroll-mb-48" aria-hidden="true" />
       </div>
-      {talk && <VoiceOrb accent={(() => { const last = [...messages].reverse().find((m) => m.role === "user"); return getAgent(last?.agent?.id ?? pickedAgent)?.color ?? null; })()} state={speakingIdx !== null ? "speaking" : isAnalyzing ? "thinking" : listening ? "listening" : (voiceError || speechNote || !SpeechCtor) ? "error" : "idle"} onClose={toggleTalk} onTapOrb={() => { if (speakingIdx !== null) { stopSpeaking(); setSpeakingIdx(null); } else toggleVoice(); }} onStopSpeech={() => { stopSpeaking(); setSpeakingIdx(null); }} speechLang={orbLang} onLang={changeVoiceLang} heard={heard} reply={(() => { const last = [...messages].reverse().find((m) => m.role === "copilot"); return last ? cleanForSpeech(last.text).slice(0, 280) : ""; })()} note={speechNote === "no_voice" ? t("speak_no_voice") : speechNote === "unsupported" ? t("speak_unsupported") : voiceNote} code={voiceError ? voiceCode : null} trace={voiceError ? voiceTrace : undefined} />}
-      {(user || guest) && dotOpen && <DotLive ctx={{ navigate, setLanguage: (l) => setLanguage(l), setTheme: (th) => setTheme(th), askCopilot: async (q) => (await askCopilot(q)).response.text }} onClose={() => setDotOpen(false)} onFallback={() => { setDotOpen(false); if ((canSpeak || SpeechCtor) && !talkRef.current) toggleTalk(); }} />}
+      {talk && <VoiceOrb accent={(() => { const last = [...messages].reverse().find((m) => m.role === "user"); return getAgent(last?.agent?.id ?? pickedAgent)?.color ?? null; })()} state={speakingIdx !== null ? "speaking" : isAnalyzing ? "thinking" : listening ? "listening" : (voiceError || speechNote || !SpeechCtor) ? "error" : "idle"} onClose={toggleTalk} onTapOrb={() => { if (speakingIdx !== null) { stopSpeaking(); setSpeakingIdx(null); } else toggleVoice(); }} onStopSpeech={() => { stopSpeaking(); setSpeakingIdx(null); }} speechLang={orbLang} onLang={changeVoiceLang} heard={heard} reply={(() => { const last = [...messages].reverse().find((m) => m.role === "copilot"); return last ? cleanForSpeech(last.text).slice(0, 280) : ""; })()} note={dotNeedsSignIn ? t("dot_signin_note") : speechNote === "no_voice" ? t("speak_no_voice") : speechNote === "unsupported" ? t("speak_unsupported") : voiceNote} code={voiceError ? voiceCode : null} trace={voiceError ? voiceTrace : undefined} />}
+      {(user || guest) && dotOpen && <DotLive ctx={{ navigate, setLanguage: (l) => setLanguage(l), setTheme: (th) => setTheme(th), askCopilot: async (q) => (await askCopilot(q)).response.text }} onClose={() => setDotOpen(false)} onFallback={(reason) => { setDotOpen(false); setDotNeedsSignIn(reason === "sign_in_required"); if ((canSpeak || SpeechCtor) && !talkRef.current) toggleTalk(); }} />}
       {!user && !guest && !authLoading && <><ChatAuthGate /><GateShowcase /></>}
       {(user || guest) && <div className={started ? "sticky bottom-0 bg-background/90 pb-3 pt-2 backdrop-blur" : ""}>
         {guest && !user && (

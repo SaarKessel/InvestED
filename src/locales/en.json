@@ -2085,6 +2085,7 @@
   "speak_stop": "Stop",
   "talk_start": "Voice conversation: replies are read aloud and the mic reopens",
   "talk_stop": "End voice conversation",
+  "dot_signin_note": "Voice commands for GapSheet and other site actions need a signed-in account. Sign in to use them. As a guest, voice only answers questions.",
   "speak_no_voice": "This device has no Hebrew voice installed, so the answer cannot be read aloud. Text still works.",
   "speak_unsupported": "This browser cannot read answers aloud.",
   "disclaimer_one_line": "Education only, not investment advice.",
