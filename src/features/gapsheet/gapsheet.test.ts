@@ -113,6 +113,41 @@ describe("GapSheet create a new table", () => {
     const sheet = res.after.sheets.find((s) => s.id === res.after.activeSheetId)!;
     expect(sheet.cells["A2"]).toBeUndefined();
   });
+  it("adds a computed column from a Hebrew request (price x qty)", () => {
+    const first = ask("בנה טבלה עם כותרות: שם, מחיר, כמות ועם 3 שורות של נתונים פיקטיביים", "he");
+    if (first.res?.status !== "success") throw new Error("setup failed");
+    const state = first.res.after;
+    const r = parseIntent("הוסף עמודה בשם סה״כ לתשלום שמחשבת מחיר כפול כמות", buildContext(state, null), state, "he");
+    expect(r.kind).toBe("action");
+    if (r.kind !== "action") return;
+    const res = executeActions(r.actions, state, { source: "ai", lang: "he" });
+    expect(res.status).toBe("success");
+    if (res.status !== "success") return;
+    const sheet = res.after.sheets.find((s) => s.id === res.after.activeSheetId)!;
+    expect(sheet.cells["D1"].value).toBe("סה״כ לתשלום");
+    expect(sheet.cells["D2"].formula).toBe("=B2*C2");
+    expect(sheet.cells["D2"].computedValue).toBe(Number(sheet.cells["B2"].computedValue ?? sheet.cells["B2"].value) * Number(sheet.cells["C2"].computedValue ?? sheet.cells["C2"].value));
+    expect(sheet.cells["D3"].formula).toBe("=B3*C3");
+    expect(explainActions(r.actions, r.focus, res.after, "he").summary).toContain("סה״כ לתשלום");
+  });
+  it("adds a computed column in English", () => {
+    const first = ask("Build a table with headers: Name, Price, Qty with 2 rows of sample data", "en");
+    if (first.res?.status !== "success") throw new Error("setup failed");
+    const state = first.res.after;
+    const r = parseIntent("Add a column Total = Price * Qty", buildContext(state, null), state, "en");
+    expect(r.kind).toBe("action");
+    if (r.kind !== "action") return;
+    const res = executeActions(r.actions, state, { source: "ai", lang: "en" });
+    expect(res.status).toBe("success");
+    if (res.status !== "success") return;
+    const sheet = res.after.sheets.find((s) => s.id === res.after.activeSheetId)!;
+    expect(sheet.cells["D1"].value).toBe("Total");
+    expect(sheet.cells["D2"].formula).toBe("=B2*C2");
+  });
+  it("asks which columns when the computed-column request names none", () => {
+    const r = parseIntent("הוסף עמודה שמחשבת כפל", buildContext(newWorkbook(), null), newWorkbook(), "he");
+    expect(r.kind).toBe("clarification");
+  });
   it("asks what to create when the request has no headers and no count", () => {
     const { r } = ask("new table", "en");
     expect(r.kind).toBe("clarification");

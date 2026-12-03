@@ -277,6 +277,39 @@ const HANDLERS: Handler[] = [
       return { kind: "action", skillId: "none", confidence: 0.9, stages: STAGES(L(`עמודה ${col.header}`, `column ${col.header}`)), focus: col.header,
         actions: [{ type: "CLEAR_RANGE", sheetId: ctx.sheetId, range: `${lastLetter}1:${lastLetter}${col.lastRow}` }] };
     } },
+  { id: "COMPUTED_COLUMN", matches: (m) => /(הוסף|הוסיפי|תוסיף|תוסיפי|צור|צרי)\s+עמודה|add (a )?column|create (a )?column/i.test(m) && /(כפול|כפל|מכפלה|להכפיל|חלקי|לחלק|חילוק|פחות|מינוס|ועוד|פלוס|\*|\/|\+|-|times|multiplied|multiply|divided|divide|minus|plus)/i.test(m), resolve: (m, ctx) => {
+      const toks = tokens(m);
+      // numeric columns explicitly mentioned, in order of appearance
+      const mentioned = ctx.columns.filter((c) => c.numeric).map((c) => {
+        const h = c.header.toLowerCase();
+        const syn = SYNONYMS.find((list) => list.includes(h)) ?? [h];
+        let pos = -1;
+        toks.forEach((tk, i) => { const w = stripPrefix(tk); if (pos < 0 && syn.some((s) => tk === s || w === s)) pos = i; });
+        return { c, pos };
+      }).filter((x) => x.pos >= 0).sort((a, b) => a.pos - b.pos).map((x) => x.c);
+      const numeric = ctx.columns.filter((c) => c.numeric);
+      if (mentioned.length < 2) return { kind: "clarification", question: L("אילו שתי עמודות מספריות לחשב ביניהן? לדוגמה: \"הוסף עמודה בשם סה״כ שמחשבת מחיר כפול כמות\".", "Which two numeric columns should the formula use? For example: \"Add a column named Total = Price * Qty\"."), options: numeric.slice(0, 2).length === 2 ? [L(`הוסף עמודה בשם חישוב שמחשבת ${numeric[0].header} כפול ${numeric[1].header}`, `Add a column named Calc = ${numeric[0].header} * ${numeric[1].header}`)] : [L("לא נמצאו שתי עמודות מספריות", "No two numeric columns found")] };
+      const [a, b] = mentioned;
+      let op: string | null = null;
+      if (/(כפול|כפל|מכפלה|להכפיל|\*|times|multiplied|multiply)/i.test(m)) op = "*";
+      else if (/(חלקי|לחלק|חילוק|\/|divided|divide)/i.test(m)) op = "/";
+      else if (/(פחות|מינוס|-|minus|subtract)/i.test(m)) op = "-";
+      else if (/(ועוד|פלוס|\+|plus)/i.test(m)) op = "+";
+      if (!op) return { kind: "clarification", question: L(`איזו פעולה לחשב בין ${a.header} ל-${b.header}?`, `Which operation should I compute between ${a.header} and ${b.header}?`), options: [L(`הוסף עמודה שמחשבת ${a.header} כפול ${b.header}`, `Add a column computing ${a.header} * ${b.header}`), L(`הוסף עמודה שמחשבת ${a.header} חלקי ${b.header}`, `Add a column computing ${a.header} / ${b.header}`), L(`הוסף עמודה שמחשבת ${a.header} ועוד ${b.header}`, `Add a column computing ${a.header} + ${b.header}`), L(`הוסף עמודה שמחשבת ${a.header} פחות ${b.header}`, `Add a column computing ${a.header} - ${b.header}`)] };
+      let header = L("חישוב", "Calculation");
+      const he = m.match(/בשם\s+(.+?)(?:\s+(?:שמחשבת|שתחשב|ש=)|\s*=|$)/);
+      const en = m.match(/(?:named|called)\s+"?([^"=]+?)"?\s*(?:=|$)|column\s+"?([^"=]+?)"?\s*=/i);
+      if (he?.[1]) header = he[1].trim();
+      else if (en?.[1] || en?.[2]) header = (en[1] ?? en[2]).trim();
+      const newCol = ctx.nextFreeColumn;
+      const lastRow = Math.max(a.lastRow, b.lastRow);
+      const opText = { "*": L("כפול", "times"), "/": L("חלקי", "divided by"), "+": L("ועוד", "plus"), "-": L("פחות", "minus") }[op];
+      return { kind: "action", skillId: "none", confidence: 0.9, stages: STAGES(L(`הנוסחה ${a.header} ${opText} ${b.header}`, `${a.header} ${op} ${b.header}`)), focus: header, header,
+        actions: [
+          { type: "SET_CELL", sheetId: ctx.sheetId, address: `${newCol}1`, value: header },
+          { type: "ADD_FORMULA", sheetId: ctx.sheetId, targetRange: `${newCol}${a.firstRow}:${newCol}${lastRow}`, formula: `=${a.letter}${a.firstRow}${op}${b.letter}${a.firstRow}` },
+        ] };
+    } },
   { id: "ADD_IF_FORMULA", matches: (m) => IF_WORDS.test(m) && (!!parseCondition(m) || quoted(m).length > 0), resolve: (m, ctx) => {
       const col = findColumn(m, ctx, true); const cond = parseCondition(m); const labels = quoted(m);
       if (!col) return { kind: "clarification", question: L("על איזו עמודה להחיל את התנאי?", "Which column should the condition apply to?"), options: colOptions(ctx, true) };

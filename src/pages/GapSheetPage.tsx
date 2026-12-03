@@ -117,14 +117,14 @@ export default function GapSheetPage() {
     const sheet = state.sheets.find(x => x.id === state.activeSheetId)!;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([sheetToCsv(sheet)], { type: "text/csv;charset=utf-8" }));
-    a.download = `${(state.name || "gapsheet").replace(/[^\w\u0590-\u05ff-]+/g, "_")}.csv`; a.click();
+    a.download = `${(sheet.name || state.name || "gapsheet").replace(/[^\w\u0590-\u05ff-]+/g, "_")}.csv`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   function exportXlsx() {
     const sheet = state.sheets.find(x => x.id === state.activeSheetId)!;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([sheetToXlsx(sheet, { rtl: lang === "he" }) as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-    a.download = `${(state.name || "gapsheet").replace(/[^\w\u0590-\u05ff-]+/g, "_")}.xlsx`; a.click();
+    a.download = `${(sheet.name || state.name || "gapsheet").replace(/[^\w\u0590-\u05ff-]+/g, "_")}.xlsx`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     setNote(t("הקובץ הורד למחשב (ערכים בלבד, בלי נוסחאות).", "Downloaded to your computer (values only, no formulas)."));
   }
@@ -156,6 +156,13 @@ export default function GapSheetPage() {
             <input ref={fileRef} type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" aria-label={t("בחירת קובץ CSV או Excel", "Choose a CSV or Excel file")} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importCsv(f); }} />
             <span className="text-muted-foreground" role="status">{note || t("נשמר אוטומטית במכשיר הזה בלבד.", "Saved automatically on this device only.")}</span>
           </div>
+          {state.sheets.length > 1 && (
+            <div className="flex flex-wrap gap-1 border-b border-border p-1.5 text-xs" role="tablist" aria-label={t("גיליונות", "Sheets")}>
+              {state.sheets.map((s) => (
+                <button key={s.id} type="button" role="tab" aria-selected={s.id === state.activeSheetId} onClick={() => setState({ ...state, activeSheetId: s.id })} className={`rounded px-2 py-1 ${s.id === state.activeSheetId ? "bg-primary/20 font-semibold" : "border border-border"}`}>{s.name}</button>
+              ))}
+            </div>
+          )}
           <div dir="ltr">
           <Spreadsheet state={state} onEdit={edit} onPaste={paste} onSelect={setSelection} cols={gridCols} rows={gridRows} lang={lang} />
           </div>

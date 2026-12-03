@@ -48,6 +48,14 @@ export function explainActions(actions: Action[], focus: string, after: Workbook
     }
     const am = /^=(MIN|MAX|COUNTA|COUNT)\(([^)]*)\)$/.exec(f);
     if (am) { const a = AGG[am[1]]; return { summary: L(`${a[0]} ב${focus}.`, `${a[2]} in ${focus}.`), whatChanged: [added(am[1]), res], excelEquivalent: f, concept: am[1], whyItWorks: L(`${a[1]} ${am[2]}.`, `${a[3]} ${am[2]}.`) }; }
+    const arith = /^=([A-Z]+)\d+([-+*/])([A-Z]+)\d+$/.exec(f);
+    if (arith) {
+      const opName = { "*": L("כפל", "multiplication"), "/": L("חילוק", "division"), "+": L("חיבור", "addition"), "-": L("חיסור", "subtraction") }[arith[2]];
+      return { summary: L(`הוספתי את העמודה ${focus} עם ${opName} בכל שורה.`, `I added the ${focus} column with ${opName} on every row.`),
+        whatChanged: [L(`נוספה עמודה ${first.replace(/\d+/, "")} עם הנוסחה ${f} בכל שורה`, `Column ${first.replace(/\d+/, "")} was added with the formula ${f} on every row`), L(`התוצאה בשורה הראשונה: ${result}`, `Result in the first row: ${result}`)],
+        excelEquivalent: f, concept: "Arithmetic",
+        whyItWorks: L("הנוסחה מחושבת בכל שורה בנפרד: ההפניות לתאים זזות יחד עם השורה, בדיוק כמו גרירת נוסחה למטה באקסל.", "The formula is calculated per row: the cell references move with the row, exactly like dragging a formula down in Excel.") };
+    }
     if (f.startsWith("=IF(")) {
       const m = /^=IF\(([A-Z]+)(\d+)(>=|<=|<>|>|<|=)(-?[\d.]+),"([^"]*)","([^"]*)"\)$/.exec(f);
       const cond = m ? `${focus} ${op(m[3] === "<>" ? "!=" : m[3])}${m[4]}` : L("התנאי", "the condition");
