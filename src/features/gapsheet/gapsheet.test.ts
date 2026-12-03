@@ -76,6 +76,43 @@ describe("GapSheet create a new table", () => {
     expect(sheet.name).toBe("Expenses");
     expect([sheet.cells["A1"].value, sheet.cells["B1"].value]).toEqual(["Item", "Amount"]);
   });
+  it("fills fictitious data rows when the request asks for them (he)", () => {
+    const { r, res } = ask("בנה טבלה עם כותרות: שם, מחיר, כמות ועם 3 שורות של נתונים פיקטיביים", "he");
+    expect(r.kind).toBe("action");
+    expect(res?.status).toBe("success");
+    if (r.kind !== "action" || res?.status !== "success") return;
+    const sheet = res.after.sheets.find((s) => s.id === res.after.activeSheetId)!;
+    // headers stay clean: the rows clause must not leak into them
+    expect([sheet.cells["A1"].value, sheet.cells["B1"].value, sheet.cells["C1"].value]).toEqual(["שם", "מחיר", "כמות"]);
+    expect(sheet.cells["D1"]).toBeUndefined();
+    // 3 data rows, rows 2-4; row 5 stays empty
+    expect(sheet.cells["A2"].value).toBeTruthy();
+    expect(typeof sheet.cells["B2"].value).toBe("number");
+    expect(sheet.cells["A4"].value).toBeTruthy();
+    expect(sheet.cells["A5"]).toBeUndefined();
+    // no invented formulas
+    expect(Object.values(sheet.cells).every((c) => c.formula === null)).toBe(true);
+    expect(explainActions(r.actions, r.focus, res.after, "he").summary).toContain("3 שורות נתונים");
+  });
+  it("fills sample data rows in English and keeps them inside the column count", () => {
+    const { r, res } = ask("Build a table with headers: Name, Price, Qty with 2 rows of sample data", "en");
+    expect(r.kind).toBe("action");
+    expect(res?.status).toBe("success");
+    if (res?.status !== "success") return;
+    const sheet = res.after.sheets.find((s) => s.id === res.after.activeSheetId)!;
+    expect([sheet.cells["A1"].value, sheet.cells["B1"].value, sheet.cells["C1"].value]).toEqual(["Name", "Price", "Qty"]);
+    expect(sheet.cells["A2"].value).toBeTruthy();
+    expect(sheet.cells["C3"].value).toBeTruthy();
+    expect(sheet.cells["D2"]).toBeUndefined();
+    expect(sheet.cells["A4"]).toBeUndefined();
+  });
+  it("creates headers only when no data is requested", () => {
+    const { res } = ask("בנה טבלה עם כותרות: שם, מחיר, כמות", "he");
+    expect(res?.status).toBe("success");
+    if (res?.status !== "success") return;
+    const sheet = res.after.sheets.find((s) => s.id === res.after.activeSheetId)!;
+    expect(sheet.cells["A2"]).toBeUndefined();
+  });
   it("asks what to create when the request has no headers and no count", () => {
     const { r } = ask("new table", "en");
     expect(r.kind).toBe("clarification");

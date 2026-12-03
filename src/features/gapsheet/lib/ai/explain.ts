@@ -61,8 +61,9 @@ export function explainActions(actions: Action[], focus: string, after: Workbook
   }
   const cs = actions.find((a) => a.type === "CREATE_SHEET");
   if (cs && cs.type === "CREATE_SHEET") {
-    return { summary: L(`יצרתי טבלה חדשה בשם "${sheet.name}" עם ${cs.headers.length} עמודות.`, `I created a new table named "${sheet.name}" with ${cs.headers.length} columns.`),
-      whatChanged: [L(`נפתח גיליון חדש עם הכותרות: ${cs.headers.join(", ")}`, `A new sheet opened with the headers: ${cs.headers.join(", ")}`), L("הגיליון שהיה פתוח לא השתנה. אפשר לבטל עם \"בטל\".", "The sheet you were on did not change. You can press \"Undo\".")],
+    const nRows = cs.rows?.length ?? 0;
+    return { summary: L(`יצרתי טבלה חדשה בשם "${sheet.name}" עם ${cs.headers.length} עמודות${nRows ? ` ו-${nRows} שורות נתונים לדוגמה` : ""}.`, `I created a new table named "${sheet.name}" with ${cs.headers.length} columns${nRows ? ` and ${nRows} sample data rows` : ""}.`),
+      whatChanged: [L(`נפתח גיליון חדש עם הכותרות: ${cs.headers.join(", ")}`, `A new sheet opened with the headers: ${cs.headers.join(", ")}`), ...(nRows ? [L(`${nRows} שורות נתונים פיקטיביים בשורות 2 עד ${nRows + 1}. אפשר לערוך או למחוק אותן כרגיל.`, `${nRows} fictitious data rows in rows 2 to ${nRows + 1}. You can edit or delete them as usual.`)] : []), L("הגיליון שהיה פתוח לא השתנה. אפשר לבטל עם \"בטל\".", "The sheet you were on did not change. You can press \"Undo\".")],
       excelEquivalent: L("הוסף > גיליון, ואז כותרות בשורה 1", "Insert > Sheet, then type the headers in row 1"), concept: "New table",
       whyItWorks: L("טבלה מתחילה בשורת כותרות בשורה 1. כל עמודה מקבלת שם, ואת הנתונים מזינים בשורות שמתחת.", "A table starts with a header row in row 1. Each column gets a name, and data goes into the rows below.") };
   }

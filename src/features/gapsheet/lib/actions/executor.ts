@@ -133,6 +133,16 @@ function applyOne(action: Action, state: WorkbookState): WorkbookState {
       const addr = `${String.fromCharCode(65 + i)}1`;
       cells[addr] = { value: h, formula: null, computedValue: h, type: "text", format: { bold: true } };
     });
+    (action.rows ?? []).slice(0, 20).forEach((r, ri) => {
+      action.headers.slice(0, 26).forEach((_, ci) => {
+        const v = r[ci];
+        if (v === undefined || v === null || v === "") return;
+        const addr = `${String.fromCharCode(65 + ci)}${ri + 2}`;
+        cells[addr] = typeof v === "number" && Number.isFinite(v)
+          ? { value: v, formula: null, computedValue: v, type: "number" }
+          : { value: String(v).slice(0, 200), formula: null, computedValue: String(v).slice(0, 200), type: "text" };
+      });
+    });
     next.sheets = [...next.sheets, { id, name, position: next.sheets.length, cells }];
     next.activeSheetId = id;
     next.version += 1;

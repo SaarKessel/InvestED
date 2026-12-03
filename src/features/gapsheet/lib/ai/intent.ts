@@ -370,7 +370,7 @@ export function parseIntent(message: string, ctx: AiContext, state: WorkbookStat
       return { kind: "clarification", question: c.question, options: c.options };
     }
     return { kind: "action", skillId: "none", confidence: 0.9, stages: STAGES(L("יצירת הטבלה", "the new table")), focus: spec.name,
-      actions: [{ type: "CREATE_SHEET", sheetId: ctx.sheetId, name: spec.name, headers: spec.headers }] };
+      actions: [{ type: "CREATE_SHEET", sheetId: ctx.sheetId, name: spec.name, headers: spec.headers, ...(spec.rows ? { rows: spec.rows } : {}) }] };
   }
   const h = HANDLERS.find((x) => x.matches(message));
   if (h) return h.resolve(message, ctx, state);

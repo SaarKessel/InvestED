@@ -70,6 +70,8 @@ export const CreateSheetAction = z.object({
   sheetId: z.string().min(1),
   name: z.string().trim().min(1).max(31),
   headers: z.array(z.string().trim().min(1).max(80)).min(1).max(26),
+  /** Optional sample data rows (fictitious, requested by the user), written into rows 2+. */
+  rows: z.array(z.array(z.union([z.string().max(200), z.number()])).max(26)).max(20).optional(),
 });
 
 export const Action = z.discriminatedUnion("type", [CreateSheetAction, RenameSheetAction, RemoveDuplicatesAction, CreatePivotAction, SetCellAction, AddFormulaAction, SortAction, FilterAction, ClearRangeAction, SetRangeAction, FormatRangeAction, CreateChartAction, RemoveChartsAction]);

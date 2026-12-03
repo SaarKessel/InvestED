@@ -72,6 +72,15 @@ export default function GapSheetPage() {
     }
     return max;
   }, [activeSheet]);
+  // Same for rows: taller than the default 14 when the active sheet has data further down.
+  const gridRows = useMemo(() => {
+    let max = 14;
+    for (const addr of Object.keys(activeSheet?.cells ?? {})) {
+      const r = parseAddress(addr)?.row ?? 1;
+      if (r + 2 > max) max = r + 2;
+    }
+    return max;
+  }, [activeSheet]);
 
   const push = (...m: Msg[]) => { setMsgs(prev => [...prev, ...m]); setTimeout(() => log.current?.scrollTo({ top: 1e6 }), 0); };
   const commit = (after: WorkbookState) => { setHistory(h => [...h, state]); setState(after); };
@@ -148,7 +157,7 @@ export default function GapSheetPage() {
             <span className="text-muted-foreground" role="status">{note || t("נשמר אוטומטית במכשיר הזה בלבד.", "Saved automatically on this device only.")}</span>
           </div>
           <div dir="ltr">
-          <Spreadsheet state={state} onEdit={edit} onPaste={paste} onSelect={setSelection} cols={gridCols} rows={14} lang={lang} />
+          <Spreadsheet state={state} onEdit={edit} onPaste={paste} onSelect={setSelection} cols={gridCols} rows={gridRows} lang={lang} />
           </div>
         </section>
         <section aria-label={t("בקשות", "Requests")} className="terminal-panel flex min-h-[360px] flex-col">
