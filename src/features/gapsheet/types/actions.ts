@@ -63,7 +63,16 @@ export const RemoveDuplicatesAction = z.object({ type: z.literal("REMOVE_DUPLICA
 /** Renames a sheet and rewrites every reference to it (parse-aware, never a blind text replace). */
 export const RenameSheetAction = z.object({ type: z.literal("RENAME_SHEET"), sheetId: z.string().min(1), newName: z.string().min(1).max(31) });
 
-export const Action = z.discriminatedUnion("type", [RenameSheetAction, RemoveDuplicatesAction, CreatePivotAction, SetCellAction, AddFormulaAction, SortAction, FilterAction, ClearRangeAction, SetRangeAction, FormatRangeAction, CreateChartAction, RemoveChartsAction]);
+/** Creates a brand-new sheet as a fresh table: a header row in row 1 and empty rows below it. Existing sheets are never touched. LOW risk. */
+export const CreateSheetAction = z.object({
+  type: z.literal("CREATE_SHEET"),
+  /** The sheet the request was made from, kept for audit context; the new table is written to a brand-new sheet. */
+  sheetId: z.string().min(1),
+  name: z.string().trim().min(1).max(31),
+  headers: z.array(z.string().trim().min(1).max(80)).min(1).max(26),
+});
+
+export const Action = z.discriminatedUnion("type", [CreateSheetAction, RenameSheetAction, RemoveDuplicatesAction, CreatePivotAction, SetCellAction, AddFormulaAction, SortAction, FilterAction, ClearRangeAction, SetRangeAction, FormatRangeAction, CreateChartAction, RemoveChartsAction]);
 export type Action = z.infer<typeof Action>;
 
 export interface ActionRecord { id: string; actions: Action[]; source: "user" | "ai"; riskLevel: RiskLevel; createdAt: string }

@@ -1,4 +1,4 @@
-import { requestsNewTable, newTableMessage } from "./capabilities";
+import { requestsNewTable, parseCreateTable, newTableClarification } from "./capabilities";
 import type { Action } from "@/features/gapsheet/types/actions";
 import type { IntentResult, SkillId } from "@/features/gapsheet/types/ai";
 import type { FilterOp } from "@/features/gapsheet/types/workbook";
@@ -363,7 +363,15 @@ const HANDLERS: Handler[] = [
 
 export function parseIntent(message: string, ctx: AiContext, state: WorkbookState, lang: Lang = "he"): IntentResult {
   CURRENT_CTX = ctx; CURRENT_LANG = lang;
-  if (requestsNewTable(message)) return { kind: "unsupported", message: newTableMessage(lang) };
+  if (requestsNewTable(message)) {
+    const spec = parseCreateTable(message, lang, state.sheets.map((s) => s.name));
+    if (!spec) {
+      const c = newTableClarification(lang);
+      return { kind: "clarification", question: c.question, options: c.options };
+    }
+    return { kind: "action", skillId: "none", confidence: 0.9, stages: STAGES(L("יצירת הטבלה", "the new table")), focus: spec.name,
+      actions: [{ type: "CREATE_SHEET", sheetId: ctx.sheetId, name: spec.name, headers: spec.headers }] };
+  }
   const h = HANDLERS.find((x) => x.matches(message));
   if (h) return h.resolve(message, ctx, state);
   return { kind: "clarification", notUnderstood: true, question: L("לא הבנתי בדיוק מה לעשות. אפשר לנסח את הבקשה אחרת?", "I did not quite understand what to do. Could you rephrase the request?"), options: [L("חשב סך מכירות", "Add up Sales"), L("חשב ממוצע מכירות", "Calculate the average of Sales"), L("מיין מהגבוה לנמוך", "Sort from high to low")] };

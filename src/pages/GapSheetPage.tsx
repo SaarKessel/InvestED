@@ -18,6 +18,7 @@ import { sheetToXlsx } from "@/features/gapsheet/lib/xlsx";
 import { LearnPanel } from "@/features/gapsheet/components/LearnPanel";
 import type { LedgerEntry } from "@/features/gapsheet/lib/learning/ledger";
 import { recalc } from "@/features/gapsheet/lib/workbook/engine";
+import { parseAddress } from "@/features/gapsheet/lib/workbook/ranges";
 
 const STORE = "invested.gapsheet.workbook.v1";
 const LEDGER = "invested.gapsheet.ledger.v1";
@@ -58,8 +59,19 @@ export default function GapSheetPage() {
   const [selection, setSelection] = useState<string | null>(null);
   const log = useRef<HTMLDivElement>(null);
   const examples = useMemo(() => lang === "he"
-    ? ["חשב סך מכירות", "חשב ממוצע מכירות", "מיין מהגבוה לנמוך", "הפוך את הכותרות למודגשות"]
-    : ["Add up Sales", "Calculate the average of Sales", "Sort from high to low", "Make the headers bold"], [lang]);
+    ? ["בנה טבלה עם כותרות: שם, מחיר, כמות", "חשב סך מכירות", "מיין מהגבוה לנמוך", "הפוך את הכותרות למודגשות"]
+    : ["Build a table with headers: Name, Price, Qty", "Add up Sales", "Sort from high to low", "Make the headers bold"], [lang]);
+
+  // The grid widens beyond the default 6 columns when the active sheet uses more (e.g. a created table).
+  const activeSheet = state.sheets.find((s) => s.id === state.activeSheetId) ?? state.sheets[0];
+  const gridCols = useMemo(() => {
+    let max = 6;
+    for (const addr of Object.keys(activeSheet?.cells ?? {})) {
+      const c = parseAddress(addr)?.col ?? 1;
+      if (c > max) max = c;
+    }
+    return max;
+  }, [activeSheet]);
 
   const push = (...m: Msg[]) => { setMsgs(prev => [...prev, ...m]); setTimeout(() => log.current?.scrollTo({ top: 1e6 }), 0); };
   const commit = (after: WorkbookState) => { setHistory(h => [...h, state]); setState(after); };
@@ -136,7 +148,7 @@ export default function GapSheetPage() {
             <span className="text-muted-foreground" role="status">{note || t("נשמר אוטומטית במכשיר הזה בלבד.", "Saved automatically on this device only.")}</span>
           </div>
           <div dir="ltr">
-          <Spreadsheet state={state} onEdit={edit} onPaste={paste} onSelect={setSelection} cols={6} rows={14} lang={lang} />
+          <Spreadsheet state={state} onEdit={edit} onPaste={paste} onSelect={setSelection} cols={gridCols} rows={14} lang={lang} />
           </div>
         </section>
         <section aria-label={t("בקשות", "Requests")} className="terminal-panel flex min-h-[360px] flex-col">

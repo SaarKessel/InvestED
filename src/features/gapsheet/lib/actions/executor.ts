@@ -120,6 +120,24 @@ function applyOne(action: Action, state: WorkbookState): WorkbookState {
     s = { ...s, activeSheetId: id, version: s.version + 1 };
     return recalc(s);
   }
+  if (action.type === "CREATE_SHEET") {
+    const next = structuredClone(state);
+    const base = action.name.trim().slice(0, 31) || "Table";
+    const names = new Set(next.sheets.map((s) => s.name.toLowerCase()));
+    let name = base;
+    let n = 1;
+    while (names.has(name.toLowerCase())) name = `${base.slice(0, 28)} ${++n}`;
+    const id = `sheet_${next.sheets.length + 1}_${newId()}`;
+    const cells: Record<string, Cell> = {};
+    action.headers.slice(0, 26).forEach((h, i) => {
+      const addr = `${String.fromCharCode(65 + i)}1`;
+      cells[addr] = { value: h, formula: null, computedValue: h, type: "text", format: { bold: true } };
+    });
+    next.sheets = [...next.sheets, { id, name, position: next.sheets.length, cells }];
+    next.activeSheetId = id;
+    next.version += 1;
+    return recalc(next);
+  }
   if (action.type === "REMOVE_CHARTS") {
     const next = structuredClone(state); const sh = getSheet(next, action.sheetId)!; sh.charts = []; next.version += 1; return next;
   }

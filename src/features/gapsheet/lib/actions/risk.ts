@@ -10,6 +10,7 @@ export function evaluateRisk(action: Action, state: WorkbookState): RiskLevel {
   if (action.type === "REMOVE_DUPLICATES") return "HIGH";
   if (action.type === "RENAME_SHEET") return "MEDIUM"; // rewrites formulas on every sheet that points here
   if (action.type === "CREATE_PIVOT") return "LOW"; // writes only to a brand-new sheet
+  if (action.type === "CREATE_SHEET") return "LOW"; // writes only to a brand-new sheet
   if (action.type === "SORT") return "MEDIUM";
   if (action.type === "FILTER") return "LOW";
   if (action.type === "CLEAR_RANGE") return expandRange(parseRange(action.range)!).some((a) => sheet.cells[a] && sheet.cells[a].type !== "empty") ? "HIGH" : "LOW";

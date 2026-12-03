@@ -59,6 +59,13 @@ export function explainActions(actions: Action[], focus: string, after: Workbook
       };
     }
   }
+  const cs = actions.find((a) => a.type === "CREATE_SHEET");
+  if (cs && cs.type === "CREATE_SHEET") {
+    return { summary: L(`יצרתי טבלה חדשה בשם "${sheet.name}" עם ${cs.headers.length} עמודות.`, `I created a new table named "${sheet.name}" with ${cs.headers.length} columns.`),
+      whatChanged: [L(`נפתח גיליון חדש עם הכותרות: ${cs.headers.join(", ")}`, `A new sheet opened with the headers: ${cs.headers.join(", ")}`), L("הגיליון שהיה פתוח לא השתנה. אפשר לבטל עם \"בטל\".", "The sheet you were on did not change. You can press \"Undo\".")],
+      excelEquivalent: L("הוסף > גיליון, ואז כותרות בשורה 1", "Insert > Sheet, then type the headers in row 1"), concept: "New table",
+      whyItWorks: L("טבלה מתחילה בשורת כותרות בשורה 1. כל עמודה מקבלת שם, ואת הנתונים מזינים בשורות שמתחת.", "A table starts with a header row in row 1. Each column gets a name, and data goes into the rows below.") };
+  }
   const fmt = actions.find((a) => a.type === "FORMAT_RANGE");
   if (fmt && fmt.type === "FORMAT_RANGE") {
     const f = fmt.format;

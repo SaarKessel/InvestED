@@ -84,7 +84,7 @@ export const TOOLS: DotTool[] = [
   },
   {
     name: "create_gapsheet_table", tier: 2,
-    description: "Create a GapSheet table (replaces the current GapSheet workbook after the user confirms; the previous one is kept for undo). Use only data the user dictated. Do not invent rows.",
+    description: "Create a GapSheet table from a free voice request. When a GapSheet workbook exists, the table is added as a NEW sheet in it (existing sheets are never changed; the previous workbook is kept for undo). When no workbook exists, a fresh one is created. Use only data the user dictated. Do not invent rows.",
     parameters: { type: "OBJECT", properties: {
       title: { type: "STRING", description: "table title" },
       columns: { type: "ARRAY", items: { type: "STRING" }, description: "column headers" },
@@ -93,7 +93,31 @@ export const TOOLS: DotTool[] = [
     run: async (a, ctx) => {
       const cols = Array.isArray(a.columns) ? (a.columns as unknown[]).map((c) => str(c, 40)).filter(Boolean) : [];
       const rows = Array.isArray(a.rows) ? (a.rows as unknown[]).filter(Array.isArray) as (string | number)[][] : [];
-      let wb: WorkbookState; try { wb = buildTable(str(a.title, 31), cols, rows); } catch { return { ok: false, error: "bad_table" }; }
+      const title = str(a.title, 31) || "Table";
+      const existing = loadWorkbook();
+      if (existing) {
+        // Same engine path as the GapSheet chat: CREATE_SHEET, then fill the dictated rows.
+        const create = executeActions([{ type: "CREATE_SHEET", sheetId: existing.activeSheetId, name: title, headers: cols }], existing, { source: "ai", lang: ctx.language });
+        if (create.status !== "success") return { ok: false, error: create.status === "rejected" ? create.error : "not_applied" };
+        let wb = create.after;
+        const newSheetId = wb.activeSheetId;
+        const edits: Record<string, unknown>[] = [];
+        rows.slice(0, 50).forEach((r, ri) => cols.forEach((_, ci) => {
+          const raw = r[ci];
+          const v = typeof raw === "number" && Number.isFinite(raw) ? raw : str(raw, 200);
+          if (v === "") return;
+          edits.push({ type: "SET_CELL", sheetId: newSheetId, address: `${String.fromCharCode(65 + ci)}${ri + 2}`, value: v });
+        }));
+        if (edits.length) {
+          const filled = executeActions(edits, wb, { source: "ai", lang: ctx.language });
+          if (filled.status === "success") wb = filled.after;
+        }
+        try { saveWorkbook(wb, localStorage.getItem(GAPSHEET_STORE)); } catch { return { ok: false, error: "storage_blocked" }; }
+        ctx.navigate("/gapsheet");
+        const sheet = wb.sheets.find((s) => s.id === newSheetId);
+        return { ok: true, sheet: sheet?.name ?? title, columns: cols.length, rows: Math.min(rows.length, 50) };
+      }
+      let wb: WorkbookState; try { wb = buildTable(title, cols, rows); } catch { return { ok: false, error: "bad_table" }; }
       try { const prev = localStorage.getItem(GAPSHEET_STORE); if (prev) localStorage.setItem(GAPSHEET_PREV, prev); localStorage.setItem(GAPSHEET_STORE, JSON.stringify(wb)); } catch { return { ok: false, error: "storage_blocked" }; }
       window.dispatchEvent(new Event(GAPSHEET_RELOAD)); ctx.navigate("/gapsheet");
       return { ok: true, sheet: wb.name, columns: cols.length, rows: Math.min(rows.length, 200) };

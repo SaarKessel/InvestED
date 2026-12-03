@@ -30,6 +30,59 @@ describe("GapSheet inside InvestED", () => {
   });
 });
 
+describe("GapSheet create a new table", () => {
+  it("builds a table from a free Hebrew request with named headers", () => {
+    const { r, res, state } = ask("בנה טבלה עם כותרות: שם, מחיר, כמות", "he");
+    expect(r.kind).toBe("action");
+    expect(res?.status).toBe("success");
+    if (r.kind !== "action" || res?.status !== "success") return;
+    const after = res.after;
+    expect(after.sheets.length).toBe(state.sheets.length + 1);
+    const sheet = after.sheets.find((s) => s.id === after.activeSheetId)!;
+    expect(sheet.cells["A1"].value).toBe("שם");
+    expect(sheet.cells["B1"].value).toBe("מחיר");
+    expect(sheet.cells["C1"].value).toBe("כמות");
+    expect(sheet.cells["A1"].format?.bold).toBe(true);
+    // the original sheet is untouched
+    expect(after.sheets[0].cells).toEqual(state.sheets[0].cells);
+    // Undo path: the record is stored for history
+    expect(res.record.actions[0].type).toBe("CREATE_SHEET");
+    expect(explainActions(r.actions, r.focus, after, "he").summary).toContain("טבלה חדשה");
+  });
+  it("builds a table from an English request with named headers", () => {
+    const { r, res } = ask("Build a table with headers: Name, Price, Qty", "en");
+    expect(r.kind).toBe("action");
+    expect(res?.status).toBe("success");
+    if (r.kind !== "action" || res?.status !== "success") return;
+    const sheet = res.after.sheets.find((s) => s.id === res.after.activeSheetId)!;
+    expect([sheet.cells["A1"].value, sheet.cells["B1"].value, sheet.cells["C1"].value]).toEqual(["Name", "Price", "Qty"]);
+    expect(explainActions(r.actions, r.focus, res.after, "en").summary).toContain("new table");
+  });
+  it("creates generic headers when only a column count is given", () => {
+    const { r, res } = ask("בנה טבלה עם 4 עמודות", "he");
+    expect(r.kind).toBe("action");
+    expect(res?.status).toBe("success");
+    if (res?.status !== "success") return;
+    const sheet = res.after.sheets.find((s) => s.id === res.after.activeSheetId)!;
+    expect(sheet.cells["A1"].value).toBe("עמודה 1");
+    expect(sheet.cells["D1"].value).toBe("עמודה 4");
+  });
+  it("uses the topic as the sheet name and quoted names as headers", () => {
+    const { r, res } = ask('create a table for Expenses with columns "Item", "Amount"', "en");
+    expect(r.kind).toBe("action");
+    expect(res?.status).toBe("success");
+    if (res?.status !== "success") return;
+    const sheet = res.after.sheets.find((s) => s.id === res.after.activeSheetId)!;
+    expect(sheet.name).toBe("Expenses");
+    expect([sheet.cells["A1"].value, sheet.cells["B1"].value]).toEqual(["Item", "Amount"]);
+  });
+  it("asks what to create when the request has no headers and no count", () => {
+    const { r } = ask("new table", "en");
+    expect(r.kind).toBe("clarification");
+    if (r.kind === "clarification") expect(r.options.length).toBeGreaterThan(0);
+  });
+});
+
 import { csvToWorkbook, sheetToCsv } from "./lib/io";
 describe("GapSheet CSV", () => {
   it("round-trips and never turns imported text into a formula", () => {
