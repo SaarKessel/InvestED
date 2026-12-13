@@ -13,11 +13,11 @@ export function ChatCompanyNewsCard({ data }: { data: CompanyNewsResult }) {
     <div className="mt-3 rounded-lg border border-border/70 bg-background/70 p-3 text-xs" data-testid="company-news-card">
       <p className="font-semibold">
         {he ? `תקציר כותרות: ${data.symbol}` : `Headline digest: ${data.symbol}`}
-        <span className="ms-1.5 font-normal text-muted-foreground">{he ? `מבוסס על ${brief.items.length} כותרות בלבד` : `based on ${brief.items.length} headline${brief.items.length === 1 ? "" : "s"} only`}</span>
+        <span className="ms-1.5 font-normal text-muted-foreground">{he ? (brief.items.length === 1 ? "מבוסס על כותרת אחת בלבד" : `מבוסס על ${brief.items.length} כותרות בלבד`) : `based on ${brief.items.length} headline${brief.items.length === 1 ? "" : "s"} only`}</span>
       </p>
       <div className="mt-2 rounded-md border border-border/60 bg-muted/30 p-2.5" data-testid="company-headline-brief">
         <p className="font-semibold">{he ? "מה מופיע בכותרות" : "What the headlines cover"}</p>
-        <p className="mt-1">{he ? `${brief.items.length} כותרות ללא כפילויות מ־${sourceCount}.` : `${brief.items.length} distinct headlines from ${sourceCount}.`}</p>
+        <p className="mt-1">{he ? (brief.items.length === 1 ? `כותרת אחת מ־${sourceCount}.` : `${brief.items.length} כותרות ללא כפילויות מ־${sourceCount}.`) : `${brief.items.length} distinct headline${brief.items.length === 1 ? "" : "s"} from ${sourceCount}.`}</p>
         {brief.themes.length ? <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
           {brief.themes.map((theme) => <li key={theme.event}>{theme.label}: <bdi>{theme.count}</bdi></li>)}
         </ul> : <p className="mt-1 text-muted-foreground">{he ? "אין מספיק מידע בכותרות כדי לזהות נושאים בביטחון." : "The headlines do not give enough information to identify themes confidently."}</p>}

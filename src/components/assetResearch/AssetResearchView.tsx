@@ -9,6 +9,7 @@ import { indicatorLabel, researchCodeLabel } from "@/lib/research/researchLabels
 import { InvestmentDebateSection } from "./InvestmentDebateSection";
 import { ScenarioBriefSection } from "./ScenarioBriefSection";
 import { PersonaLensSection } from "./PersonaLensSection";
+import { ResearchCompanyNews } from "./ResearchCompanyNews";
 import { ResearchHistoryChart } from "./ResearchHistoryChart";
 
 const unavailable = (language: string) => language === "he" ? "הנתונים אינם זמינים" : "Data unavailable";
@@ -42,7 +43,7 @@ export function AssetResearchView() {
         <div className="rounded-2xl border border-border bg-card p-5"><h3 className="mb-4 text-lg font-bold">{t("research_history")}</h3><ResearchHistoryChart history={research.history} currency={research.quote.currency}/></div>
         <div className="rounded-2xl border border-border bg-card p-5"><h3 className="mb-4 text-lg font-bold">{t("research_indicators")}</h3><dl className="space-y-3">{Object.entries(research.indicators).map(([key,item])=><div key={key} className="flex items-center justify-between border-b border-border pb-2"><dt className="uppercase text-xs font-bold">{indicatorLabel(key, language)}</dt><dd dir="ltr">{item.status === "available" ? typeof item.value === "object" ? (item.value as { macd: number }).macd : item.value : unavailable(language)}</dd></div>)}</dl></div>
       </section>
-      <section className="grid gap-4 md:grid-cols-2"><div className="rounded-2xl border border-border bg-card p-5"><h3 className="font-bold">{t("research_fundamentals")}</h3><p className="mt-2 text-sm text-muted-foreground">{unavailable(language)}. {t("research_no_fundamentals_provider")}</p></div><div className="rounded-2xl border border-border bg-card p-5"><h3 className="font-bold">{t("research_news")}</h3><p className="mt-2 text-sm text-muted-foreground">{unavailable(language)}. {t("research_no_news_provider")}</p></div></section>
+      <section className="grid gap-4 md:grid-cols-2"><div className="rounded-2xl border border-border bg-card p-5"><h3 className="font-bold">{t("research_fundamentals")}</h3><p className="mt-2 text-sm text-muted-foreground">{unavailable(language)}. {t("research_no_fundamentals_provider")}</p></div><ResearchCompanyNews key={research.symbol} symbol={research.symbol} /></section>
       <ScenarioBriefSection key={research.symbol} research={research} />
       <PersonaLensSection key={`lens-${research.symbol}`} research={research} />
       <InvestmentDebateSection key={`debate-${research.symbol}`} research={research} />
