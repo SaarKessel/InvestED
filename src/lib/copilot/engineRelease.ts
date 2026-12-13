@@ -1,6 +1,7 @@
 /** Explicit multi-part intake. Never feeds a prior result into a fresh tool by guessing. */
 import { MAX_TASKS, splitParts } from "./decompose";
 import { planQuestion, type Plan } from "./planner";
+import { isArithmeticReference } from "./resultChaining";
 import { isNegatedAsk } from "./negatedAsk";
 
 export type Clarification = "dependency" | "fx";
@@ -25,7 +26,7 @@ export function planExplicitRequest(text: string): EngineReleasePlan | null {
   let explanations = 0;
   for (const [index, part] of parts.entries()) {
     const clean = part.replace(/[.!?؟]+$/, "").trim();
-    if (index > 0 && DEPENDENCY.test(clean)) { steps.push({ text: part, clarification: "dependency" }); continue; }
+    if (index > 0 && (DEPENDENCY.test(clean) || isArithmeticReference(clean))) { steps.push({ text: part, clarification: "dependency" }); continue; }
     const plan = planQuestion(clean);
     if (FX_CUE.test(clean) && plan.route !== "fx") { steps.push({ text: part, clarification: "fx" }); continue; }
     if (SUPPORTED.has(plan.route)) { deskCount++; steps.push({ text: clean, plan }); continue; }

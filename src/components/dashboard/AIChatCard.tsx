@@ -31,6 +31,7 @@ import { formatAgentResult, parseAgentRequest } from "@/lib/intelligence/superAg
 import { formatRisk, knownTickers, parseRiskRequest, tickersIn, BENCHMARK, type RiskDeskResult } from "@/lib/risk/riskDesk";
 import { runPlan, shouldOrchestrate, TASK_TIMEOUT_MS } from "@/lib/copilot/orchestrate";
 import { planQuestion, type Plan } from "@/lib/copilot/planner";
+import { calculateWithPrior, isArithmeticReference, verifiedScalar } from "@/lib/copilot/resultChaining";
 import { clarificationText, planExplicitRequest } from "@/lib/copilot/engineRelease";
 import { isUnknownAnswer, notKnownText } from "@/lib/copilot/groundedAnswer";
 import { retrieve, type Passage } from "@/lib/search/retrieve";
@@ -130,9 +131,13 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   const voiceNote = !SpeechCtor ? t("voice_unsupported") : voiceError ? t(voiceError === "permission" ? "voice_error" : voiceError === "service" && isIOS() ? "voice_service_ios" : `voice_${voiceError}`) : null;
   const explicitBusy = useRef(false);
   const explicitTurn = useRef(0);
+  const lastScalar = useRef<number | null>(null);
+  const scalarEpoch = useRef(0);
   const [isExplicitBusy, setExplicitBusy] = useState(false);
   function cancelExplicitTurn() {
     explicitTurn.current++;
+    lastScalar.current = null;
+    scalarEpoch.current++;
     explicitBusy.current = false;
     setExplicitBusy(false);
   }
@@ -280,6 +285,9 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   async function send(raw: string) {
     const text = raw.trim();
     if ((!text && !pendingFile) || isAnalyzing || explicitBusy.current) return;
+    const epoch = ++scalarEpoch.current;
+    const priorScalar = lastScalar.current;
+    lastScalar.current = null;
     setQuestion("");
     // Recent exchanges (verbatim, user-visible) give the rephrase layer tone and reference context.
     { const pairs: { q: string; a: string }[] = [];
@@ -305,10 +313,17 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
       if (isExamStart(text)) { if (ex.asked === 0 && !ex.current && memoryApi) { const old = await memoryApi.missedQuiz().catch(() => [] as string[]); const known = new Set(buildQuizBank(t).map((b) => b.id)); examRef.current = { ...examRef.current, missed: old.filter((id) => known.has(id)) }; }
         const a = askNext(examRef.current, buildQuizBank(t), lang2); examRef.current = a.state; setMessages((current) => [...current, { role: "copilot", text: a.text }]); return; } }
     { const mc = parseMemoryCommand(text); if (mc) { const reply = await runMemoryCommand(mc, memoryApi, language === "he" ? "he" : "en"); setMessages((current) => [...current, { role: "copilot", text: reply }]); return; } }
-    await dispatch(text);
+    await dispatch(text, priorScalar, epoch);
+  }
+  function chainedReply(text: string, prior: number | null): { message: Message; scalar: number | null } {
+    const he = /[א-ת]/.test(text);
+    const math = calculateWithPrior(prior, text);
+    if (!math) return { message: { role: "copilot", text: clarificationText("dependency", he ? "he" : "en") }, scalar: null };
+    const source = { en: "Previous arithmetic result and fixed math parser", he: "תוצאת החישוב הקודם ומנתח חשבון קבוע" };
+    return { message: { role: "copilot", text: math.ok ? (he ? "המשכתי מתוצאת החישוב הקודם:" : "I used the previous calculation result:") : (he ? "לא התקבלה תוצאה לחישוב הזה." : "This calculation has no result."), math, prov: math.ok ? { state: "calculated", source } : undefined }, scalar: math.ok ? math.value ?? null : null };
   }
   /** Long questions with an engine part run as an ordered plan; everything else is answered as one question. */
-  async function dispatch(text: string) {
+  async function dispatch(text: string, priorScalar: number | null, epoch: number) {
     if (!isDeepRequest(text)) {
       const explicit = planExplicitRequest(text);
       if (explicit) {
@@ -316,6 +331,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
         const lang = /[א-ת]/.test(text) ? "he" : "en";
         const he = lang === "he";
         const push = (message: Message) => { if (explicitTurn.current === turn) setMessages((current) => [...current, message]); };
+        let previous: number | null = null;
         explicitBusy.current = true;
         setExplicitBusy(true);
         try {
@@ -323,18 +339,26 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
             if (explicitTurn.current !== turn) return;
             const number = i + 1;
             push({ role: "copilot", text: `${he ? "חלק" : "Part"} ${number}/${explicit.steps.length}: ${step.text}` });
+            if (step.clarification === "dependency") { const next = chainedReply(step.text, previous); previous = next.scalar; push(next.message); continue; }
+            previous = null;
             if (step.clarification) { push({ role: "copilot", text: clarificationText(step.clarification, lang) }); continue; }
             const messages: Message[] = [];
             const outcome = await runPlan([{ index: 0, text: step.text, route: step.plan.route, tools: step.plan.tools }], async () => {
               await answerOne(step.text, (message) => { messages.push(message); }, step.plan);
             }, { timeoutMs: TASK_TIMEOUT_MS });
-            if (outcome[0].status === "done") messages.forEach(push);
+            if (outcome[0].status === "done") { messages.forEach(push); if (messages.length === 1) previous = verifiedScalar(step.text, messages[0].math, messages[0].prov); }
             else push({ role: "copilot", text: he ? "לא הצלחתי להשלים את החלק הזה. לא מוצגת תוצאה חלופית." : "I could not complete this part. No substitute result is shown." });
           }
           if (explicit.dropped) push({ role: "copilot", text: he ? `${explicit.dropped} חלקים נוספים לא עובדו. אפשר לשלוח אותם בנפרד.` : `${explicit.dropped} additional parts were not processed. You can ask them separately.` });
         } finally {
           if (explicitTurn.current === turn) { explicitBusy.current = false; setExplicitBusy(false); }
         }
+        return;
+      }
+      if (isArithmeticReference(text)) {
+        const next = chainedReply(text, priorScalar);
+        lastScalar.current = next.scalar;
+        setMessages((current) => [...current, next.message]);
         return;
       }
       const d = decompose(text);
@@ -372,7 +396,15 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
         return;
       }
     }
-    await answerOne(text);
+    const turn = explicitTurn.current;
+    const singlePlan = !isDeepRequest(text) ? planQuestion(text) : null;
+    if (singlePlan?.route === "math") {
+      await answerOne(text, (message) => {
+        if (explicitTurn.current !== turn) return;
+        if (scalarEpoch.current === epoch) lastScalar.current = verifiedScalar(text, message.math, message.prov);
+        setMessages((current) => [...current, message]);
+      }, singlePlan);
+    } else await answerOne(text);
     await recallNotes(text);
   }
   /** Records route and timing for every answer (deep research records its own, with its self-check). Only a hash of the question is kept. */
