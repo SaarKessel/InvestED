@@ -34,7 +34,7 @@ import { formatRisk, knownTickers, parseRiskRequest, tickersIn, BENCHMARK, type 
 import { runPlan, shouldOrchestrate, TASK_TIMEOUT_MS } from "@/lib/copilot/orchestrate";
 import { planQuestion, type Plan } from "@/lib/copilot/planner";
 import { calculateWithPrior, isArithmeticReference, verifiedScalar } from "@/lib/copilot/resultChaining";
-import { companyNewsProvenance, loadCompanyNews, loadQuote, quoteProvenance, type CompanyNewsResult, type QuoteResult } from "@/lib/copilot/companyDesk";
+import { companyNewsProvenance, loadCompanyNews, loadQuote, needsSingleCompany, quoteProvenance, type CompanyNewsResult, type QuoteResult } from "@/lib/copilot/companyDesk";
 import { symbolFromText } from "@/lib/copilot/dividendDesk";
 import { clarificationText, planExplicitRequest } from "@/lib/copilot/engineRelease";
 import { isUnknownAnswer, notKnownText } from "@/lib/copilot/groundedAnswer";
@@ -537,6 +537,11 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
         push( { role: "copilot", trace, text: /[א-ת]/.test(text) ? `${info.symbol} הוא ${info.kind === "equity" ? "סימול של מניה" : "סימול של קרן סל או קרן"}:` : `${info.symbol} is ${info.kind === "equity" ? "a stock" : "an ETF or fund"}:`, symbol: info, prov: symOut.result.provenance });
         return;
       }
+    }
+    if (needsSingleCompany(text)) {
+      lastCompany.current = null;
+      push({ role: "copilot", text: /[א-ת]/.test(text) ? "זיהיתי יותר מחברה אחת. על איזו חברה לשאול? אפשר לציין סימול." : "I found more than one company. Which one did you mean? You can give me a ticker." });
+      return;
     }
     const plan = planned ?? routeRequest(text).plan;
     const trace = plan.trace;

@@ -4,7 +4,7 @@
  * from the site's own /api/market-quote and /api/news endpoints; nothing is invented,
  * and unavailable data is said out loud instead of being filled in.
  */
-import { symbolFromText } from "./dividendDesk";
+import { matchCompany } from "./dividendDesk";
 import { isNegatedAsk } from "./negatedAsk";
 import type { NewsItem } from "../newsClient";
 import type { Provenance } from "../intelligence/envelope";
@@ -15,13 +15,24 @@ const PRICE_EXPLICIT = /\b(?:share|stock)?\s*price\b|\bquote\b|מחיר|שער|�
 const PRICE_CONTEXT = /מחיר|שער|כמה עולה|כמה שווה|\b(?:price|quote|worth|trading at)\b/i;
 const NEWS_CUE = /\bnews\b|headlines|what(?:'s| is) new|עדכונים|חדשות|מה חדש/i;
 
+export function needsSingleCompany(text: string): boolean {
+  return (PRICE_EXPLICIT.test(text) || NEWS_CUE.test(text) || /\bdividends?\b|דיבידנד/i.test(text))
+    && !isNegatedAsk(text)
+    && !/\bcompar(?:e|ison)\b|השוו|השווא/i.test(text)
+    && matchCompany(text).ambiguous;
+}
+
+const CONTEXT_ONLY = /^(?:and\s+)?(?:(?:what(?:'s| is)\s+)?(?:the\s+)?(?:price|quote|news|headlines|news summary|latest news)(?:\s+(?:now|today|for it|for that company))?|(?:what(?:'s| is) new))(?:[?!.]*)$|^(?:ו?כמה |ו?מה |ו?תני לי )?(?:(?:ה)?מחיר|(?:ה)?שער|(?:ה)?חדשות|(?:סיכום|תקציר) חדשות|כמה עולה|כמה שווה|מה חדש)(?: (?:כרגע|עכשיו|היום|שלה|שלו))?[?!.]*$/i;
+
 export function parseCompanyAsk(text: string, contextSymbol: string | null = null): CompanyAsk | null {
   const t = text.trim();
   if (!t || t.length > 200 || isNegatedAsk(t)) return null;
-  const own = symbolFromText(t);
+  const match = matchCompany(t);
+  const own = match.symbol;
+  if (!own && !CONTEXT_ONLY.test(t)) return null;
   // "What is AAPL?" is a definitional ask, but "What is the AAPL stock price?" is a price ask: the cue decides.
   if (DEFINITIONAL.test(t) && !PRICE_EXPLICIT.test(t) && !NEWS_CUE.test(t)) return null;
-  const symbol = own ?? contextSymbol;
+  const symbol = own ?? (match.canInherit ? contextSymbol : null);
   if (!symbol) return null;
   if (NEWS_CUE.test(t)) return { kind: "news", symbol };
   // A share count makes it a position-value question, not a price quote; the asset analysis path owns those.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadCompanyNews, loadQuote, parseCompanyAsk } from "./companyDesk";
+import { loadCompanyNews, loadQuote, needsSingleCompany, parseCompanyAsk } from "./companyDesk";
 import { parseDividendRequest } from "./dividendDesk";
 import { planQuestion } from "./planner";
 import { planExplicitRequest } from "./engineRelease";
@@ -16,6 +16,20 @@ describe("company ask parsing", () => {
     expect(parseCompanyAsk(text, "AAPL")).toBeNull();
   });
   it("requires a symbol or a remembered one", () => expect(parseCompanyAsk("מה החדשות?")).toBeNull());
+  it.each(["AAPL and MSFT news", "חדשות על טסלה ואמזון", "What is the Nasdaq price?", "מחיר מדד S&P 500"])("does not invent a single company for %s", (text) => {
+    expect(parseCompanyAsk(text, "META")).toBeNull();
+  });
+  it.each([["מחיר המניה של טסלה", "TSLA"], ["מחיר המניה של אפלייד מטריאלס", "AMAT"], ["Google GOOG stock price", "GOOG"], ["BRK.B stock price", "BRK-B"], ["What is the latest price of AAPL on Nasdaq?", "AAPL"]])("preserves the named security for %s", (text, symbol) => {
+    expect(parseCompanyAsk(text)?.symbol).toBe(symbol);
+  });
+  it("asks for a single company instead of routing any of the mentioned entities", () => {
+    expect(needsSingleCompany("AAPL and MSFT news")).toBe(true);
+    expect(needsSingleCompany("Compare AAPL and MSFT stock prices")).toBe(false);
+  });
+  it("does not inherit a company for a different unrecognized explicit target", () => {
+    expect(parseCompanyAsk("stock price of Acme Robotics", "AAPL")).toBeNull();
+    expect(parseDividendRequest("How much dividend will I get from Acme Robotics on 100 shares?", "AAPL")).toBeNull();
+  });
   it("never takes a position-value question as a price quote", () => expect(parseCompanyAsk("כמה שווה 199 מניות של TSLA?")).toBeNull());
   it.each([["מה מחיר מניית טסלה?", "TSLA"], ["Tesla news", "TSLA"], ["דיבידנד קוקה קולה", "KO"], ["מחיר אמזון", "AMZN"], ["חדשות אנבידיה", "NVDA"], ["Google stock price", "GOOGL"]])("resolves the widened name table: %s", (text, symbol) => {
     expect(parseCompanyAsk(text)?.symbol ?? parseDividendRequest(text)?.symbol).toBe(symbol);

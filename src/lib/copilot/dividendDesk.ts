@@ -20,10 +20,10 @@ const NAMES: [RegExp, string][] = [
   [/\bapple\b|אפל/i, "AAPL"], [/\bmicrosoft\b|מיקרוסופט/i, "MSFT"], [/\bcoca[- ]?cola\b|קוקה[- ]?קולה/i, "KO"], [/\bjohnson\s*(?:&|and)\s*johnson\b|ג'?ונסון/i, "JNJ"],
   [/\bpepsi(?:co)?\b|פפסי/i, "PEP"], [/\bexxon\b|אקסון/i, "XOM"], [/\bchevron\b|שברון/i, "CVX"], [/\bmcdonald'?s\b|מקדונלד/i, "MCD"], [/\bverizon\b|וריזון/i, "VZ"],
   [/\bprocter\b|פרוקטר/i, "PG"], [/\bwalmart\b|וולמארט/i, "WMT"], [/\bjpmorgan\b|ג'?יי ?פי ?מורגן/i, "JPM"], [/\bnvidia\b|אנבידיה|אנבדיה/i, "NVDA"], [/\bintel\b|אינטל/i, "INTC"],
-  [/\bat&t\b/i, "T"], [/\bdisney\b|דיסני/i, "DIS"], [/\bvisa\b|ויזה/i, "V"], [/\bpfizer\b|פייזר/i, "PFE"], [/\bcisco\b|סיסקו/i, "CSCO"], [/\bs&p ?500\b|אס ?אנד ?פי/i, "VOO"],
+  [/\bat&t\b/i, "T"], [/\bdisney\b|דיסני/i, "DIS"], [/\bvisa\b|ויזה/i, "V"], [/\bpfizer\b|פייזר/i, "PFE"], [/\bcisco\b|סיסקו/i, "CSCO"],
   [/\btesla\b|טסלה/i, "TSLA"], [/\bamazon\b|אמזון/i, "AMZN"], [/\b(?:alphabet|google)\b|אלפבית|גוגל/i, "GOOGL"], [/\bmeta\b|מטא/i, "META"],
-  [/\bnetflix\b|נטפליקס/i, "NFLX"], [/\bamd\b/i, "AMD"], [/\bbroadcom\b|ברודקום/i, "AVGO"], [/\bberkshire\b|ברקשייר/i, "BRK-B"],
-  [/\beli lilly\b|\blilly\b|לילי/i, "LLY"], [/\btoyota\b|טויוטה/i, "TM"], [/\bmastercard\b|מסטרקארד/i, "MA"], [/\bhome depot\b|הום דיפו/i, "HD"],
+  [/\bnetflix\b|נטפליקס/i, "NFLX"], [/\bbroadcom\b|ברודקום/i, "AVGO"], [/\bberkshire\b|ברקשייר/i, "BRK-B"],
+  [/\beli lilly\b|אלי לילי/i, "LLY"], [/\btoyota\b|טויוטה/i, "TM"], [/\bmastercard\b|מסטרקארד/i, "MA"], [/\bhome depot\b|הום דיפו/i, "HD"],
   [/\bcostco\b|קוסטקו/i, "COST"], [/\bamd\b|איי אם די/i, "AMD"], [/\boracle\b|אורקל/i, "ORCL"], [/\bsalesforce\b|סיילספורס/i, "CRM"],
   [/\badobe\b|אדובי/i, "ADBE"], [/\bnike\b|נייקי/i, "NKE"], [/\bstarbucks\b|סטארבקס/i, "SBUX"], [/\bboeing\b|בואינג/i, "BA"],
   [/\bcaterpillar\b|קטרפילר/i, "CAT"], [/\bgoldman sachs\b|גולדמן/i, "GS"], [/\bmorgan stanley\b|מורגן סטנלי/i, "MS"], [/\bamerican express\b|אמריקן אקספרס/i, "AXP"],
@@ -31,28 +31,56 @@ const NAMES: [RegExp, string][] = [
   [/\bcoinbase\b|קוינבייס/i, "COIN"], [/\bshopify\b|שופיפיי/i, "SHOP"], [/\buber\b|אובר/i, "UBER"], [/\bairbnb\b|אירביאנבי/i, "ABNB"],
   [/\bqualcomm\b|קוואלקום/i, "QCOM"], [/\btexas instruments\b|טקסס אינסטרומנטס/i, "TXN"], [/\bmicron\b|מיקרון/i, "MU"], [/\bapplied materials\b|אפלייד מטריאלס/i, "AMAT"],
   [/\bnovo nordisk\b|נובו נורדיסק/i, "NVO"], [/\bsap\b/i, "SAP"], [/\basml\b/i, "ASML"], [/\btaiwan semiconductor\b|\btsmc\b|טייוואן סמיקונדקטור/i, "TSM"],
-  [/\bshell\b|של\b/i, "SHEL"], [/\btotalenergies\b|\btotal\b|טוטאל/i, "TTE"], [/\bnasdaq\b|נאסד"?ק/i, "QQQ"], [/\bsofi\b|סופי/i, "SOFI"],
+  [/\bshell\b|של אנרגיה/i, "SHEL"], [/\btotalenergies\b|טוטאל אנרג׳?יז/i, "TTE"], [/\bsofi\b|סופיי/i, "SOFI"],
   [/\brivian\b|ריביאן/i, "RIVN"], [/\blucid\b|לוסיד/i, "LCID"], [/\bford\b|פורד/i, "F"], [/\bgeneral motors\b|ג'?נרל מוטורס/i, "GM"],
 ];
-const NOT_TICKERS = new Set(["ETF", "ETFS", "USD", "ILS", "NIS", "EUR", "SEC", "USA", "THE", "AND", "FOR", "HOW", "MUCH", "DID", "PAY", "PAID", "DO", "I", "A", "AI", "FAQ", "IRA", "GDP", "CPI", "TTM", "DRIP", "YIELD", "EPS", "IPO", "ATM", "AM", "PM", "IS", "OF", "TO", "IN", "ON", "OR", "MY", "ME", "WILL", "GET", "CAN", "WHAT", "WHEN", "ARE", "HAS", "ANY", "US", "UK", "EU", "OK", "CAGR", "CEO", "CFO", "YTD", "NYSE", "ATH", "AUM"]);
+const NAME_MATCHERS = NAMES.map(([re, symbol]) => ({ re, symbol, global: new RegExp(re.source, `${re.flags}g`) }));
+const HEBREW_LETTER = /[א-ת]/;
+const NOT_TICKERS = new Set(["ETF", "ETFS", "USD", "ILS", "NIS", "EUR", "SEC", "USA", "THE", "AND", "FOR", "HOW", "MUCH", "DID", "PAY", "PAID", "DO", "I", "A", "AI", "FAQ", "IRA", "GDP", "CPI", "TTM", "DRIP", "YIELD", "EPS", "IPO", "ATM", "AM", "PM", "IS", "OF", "TO", "IN", "ON", "OR", "MY", "ME", "WILL", "GET", "CAN", "WHAT", "WHEN", "ARE", "HAS", "ANY", "US", "UK", "EU", "OK", "CAGR", "CEO", "CFO", "YTD", "NYSE", "ATH", "AUM", "NEWS", "PRICE", "STOCK", "QUOTE", "SHARE", "TODAY", "TOTAL", "NASDAQ", "COSTS", "TAX", "BEFORE", "AFTER"]);
 const DIV_CUE = /dividends?|payouts?|דיבידנד|דיבידנדים|דיביד/i;
 const EXPECT_CUE = /expect|will |next|forecast|upcoming|going to|receive|per year|annual|yield|אמור|צפוי|יקבל|אקבל|לקבל|תשואת|הקרוב|הבא/i;
 
-/** Company or ticker named in free text: known names first, then an uppercase ticker that is not a finance term. */
-export function symbolFromText(text: string): string | null {
-  for (const [re, s] of NAMES) if (re.test(text)) return s;
-  const caps = (text.match(/(?<![A-Za-z])[A-Z]{1,5}(?![A-Za-z])/g) ?? []).find((w) => !NOT_TICKERS.has(w) && w.length >= 2);
-  return caps ?? null;
+/** One company only. Refuse index-to-fund substitutions and multi-company matches. */
+export function matchCompany(text: string): { symbol: string | null; canInherit: boolean; ambiguous: boolean } {
+  const indexMention = /\bs\s*&\s*p\s*500\b|אס ?אנד ?פי|\bnasdaq\b|נאסד[״"׳']?ק/i.test(text);
+  const listingExchangeOnly = /\b(?:on|listed on|traded on) nasdaq\b|בבורסת נאסד/i.test(text);
+  const symbols = new Set<string>();
+  for (const { global, symbol } of NAME_MATCHERS) {
+    // A Hebrew name must not match inside a different Hebrew word (e.g. אפל in אפלייד).
+    const hits = text.matchAll(global);
+    const hasWholeMatch = [...hits].some((hit) => {
+      const before = text[hit.index - 1] ?? "";
+      const after = text[hit.index + hit[0].length] ?? "";
+      const precededByVav = before === "ו" && !HEBREW_LETTER.test(text[hit.index - 2] ?? "");
+      return !(HEBREW_LETTER.test(hit[0][0]) && HEBREW_LETTER.test(before) && !precededByVav)
+        && !(HEBREW_LETTER.test(hit[0].at(-1) ?? "") && HEBREW_LETTER.test(after));
+    });
+    if (!hasWholeMatch) continue;
+    symbols.add(symbol);
+  }
+  const cashtags = [...text.matchAll(/\$([A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)?)(?![A-Za-z0-9.])/g)].map((hit) => hit[1]);
+  const caps: string[] = text.match(/(?<![A-Za-z0-9])[A-Z]{2,5}(?:[.-][A-Z0-9]{1,5})?(?![A-Za-z0-9])/g) ?? [];
+  for (const candidate of [...cashtags, ...caps]) {
+    if (!NOT_TICKERS.has(candidate) && !NAMES.some(([re, symbol]) => re.test(candidate) && symbols.has(symbol) && symbol !== candidate)) symbols.add(candidate === "BRK.B" ? "BRK-B" : candidate);
+  }
+  // An explicitly named share class is more specific than the company's default alias.
+  if (symbols.has("GOOG") && symbols.has("GOOGL") && !caps.includes("GOOGL") && !cashtags.includes("GOOGL")) symbols.delete("GOOGL");
+  if (symbols.size > 1 || (indexMention && !listingExchangeOnly)) return { symbol: null, canInherit: false, ambiguous: symbols.size > 1 };
+  return { symbol: [...symbols][0] ?? null, canInherit: symbols.size === 0 && !indexMention, ambiguous: false };
 }
+
+export function symbolFromText(text: string): string | null { return matchCompany(text).symbol; }
 
 const DEFINITIONAL = /^(?:(?:what|מה) (?:is|are|זה|זאת|הם)|מהי|מהו|הסבר(?:י)?|תסביר(?:י)?|explain)/i;
 
 export function parseDividendRequest(text: string, contextSymbol: string | null = null): DividendRequest | null {
   if (text.length > 160 || !DIV_CUE.test(text) || isNegatedAsk(text) || DEFINITIONAL.test(text.trim())) return null;
-  let symbol = symbolFromText(text);
-  if (!symbol && contextSymbol) {
+  const match = matchCompany(text);
+  let symbol = match.symbol;
+  if (!symbol && contextSymbol && match.canInherit) {
     // A follow-up about the company we just discussed: only when the message asks for something concrete.
-    if (EXPECT_CUE.test(text) || /(?:shares?|מניות|מניה|יחידות)/i.test(text)) symbol = contextSymbol;
+    const explicitTarget = /\b(?:of|from|for)\s+(?!\d|(?:it|this|that|the same)\b)|(?:^|\s)של\s+(?!\d|אות[וה])|(?:^|\s)מניית\s+/i;
+    if (!explicitTarget.test(text) && (EXPECT_CUE.test(text) || /(?:shares?|מניות|מניה|יחידות)/i.test(text))) symbol = contextSymbol;
   }
   if (!symbol) return null;
   const sh = /(\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:\.\d+)?|\d[\d,]*(?:\.\d+)?)\s*(?:[A-Z]{1,5}\s+)?(?:shares?|stocks?|units?|מניות|מניה|יחידות)/i.exec(text) ?? /(?:מניות|מניה)\s*(?:של)?\s*\d/.exec(text) ;
