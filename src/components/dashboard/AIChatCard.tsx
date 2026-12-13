@@ -12,7 +12,8 @@ import { ChatAuthGate } from "./ChatAuthGate";
 import { GateShowcase } from "./GateShowcase";
 import type { OrbLang } from "./VoiceOrb";
 import { useAuth } from "@/context/useAuth";
-import { createConversation, deleteConversation, listConversations, loadMessages, saveMessage, type ChatConversation } from "@/lib/copilot/chatHistory";
+import { deleteConversation, listConversations, loadMessages, type ChatConversation } from "@/lib/copilot/chatHistory";
+import { ChatHistoryQueue } from "@/lib/copilot/chatHistoryQueue";
 import { ChatSiteLaunch } from "./ChatSiteLaunch";
 import { isOfficialNewsQuestion, formatRssNews } from "@/lib/news/newsAsk";
 import type { RssNewsResult } from "@/lib/news/rssClient";
@@ -83,7 +84,7 @@ import type { CopyFundResult } from "@/lib/copilot/copyFundDesk";
 import { type DividendResult } from "@/lib/copilot/dividendDesk";
 import { type FilingsResult } from "@/lib/copilot/filingsDesk";
 import { type FxResult } from "@/lib/copilot/fxDesk";
-import { type MathDeskResult } from "@/lib/copilot/mathDesk";
+import { fmt, type MathDeskResult } from "@/lib/copilot/mathDesk";
 import { ChatLearnPath } from "./ChatLearnPath";
 import { ChatKnowledge, FeedbackButtons } from "./ChatKnowledge";
 import { searchKnowledge, recordGap } from "@/lib/knowledge/knowledgeClient";
@@ -115,7 +116,10 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   const { user, guest, loading: authLoading, signOut, exitGuest } = useAuth();
   const examRef = useRef(newExamState());
   const memoryApi = useMemo(() => (user ? defaultMemoryApi(user.id) : undefined), [user]);
-  const conversationId = useRef<string | null>(null);
+  const historyQueue = useRef(new ChatHistoryQueue());
+  const ownerEpoch = useRef(0);
+  const ownerId = user?.id ?? null;
+  const conversationOwner = useRef(ownerId);
   const savedCount = useRef(0);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
@@ -245,30 +249,27 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
     setVoiceError(null); setVoiceCode(null); dictated.current = ""; wantListening.current = true;
     try { startRecognition(question); setListening(true); } catch (err) { wantListening.current = false; setVoiceError("permission"); setVoiceCode(`start() threw: ${err instanceof Error ? err.name + " " + err.message : String(err)}`.slice(0, 120)); vtrace("start() threw"); }
   }
+  // Change the account boundary before queuing any pending render's messages.
   useEffect(() => {
-    if (!user || messages.length <= savedCount.current) return;
-    const pending = messages.slice(savedCount.current);
-    savedCount.current = messages.length;
-    void (async () => {
-      try {
-        if (!conversationId.current) conversationId.current = await createConversation(pending[0].text);
-        for (const m of pending) await saveMessage(conversationId.current, { role: m.role, text: m.text });
-      } catch { /* history is best-effort; the chat keeps working */ }
-    })();
-  }, [messages, user]);
-  // Never back-save a conversation that started before the current sign-in:
-  // when the account changes, drop the old conversation id and mark the
-  // messages so far as already counted, so a guest or previous-account
-  // history is not retro-attributed to the newly signed-in user.
-  const conversationOwner = useRef<string | null>(null);
-  useEffect(() => {
-    const ownerId = user?.id ?? null;
     if (conversationOwner.current === ownerId) return;
     conversationOwner.current = ownerId;
+    ownerEpoch.current++;
     cancelExplicitTurn();
-    conversationId.current = null;
+    historyQueue.current = new ChatHistoryQueue();
     savedCount.current = messages.length;
-  }, [user, messages]);
+    setHistoryOpen(false);
+    setConversations([]);
+  }, [ownerId, messages]);
+  useEffect(() => {
+    if (!ownerId || messages.length <= savedCount.current) return;
+    const pending = messages.slice(savedCount.current);
+    const epoch = ownerEpoch.current;
+    savedCount.current = messages.length;
+    void historyQueue.current.append(pending.map(({ role, text, math }) => ({
+      role,
+      text: math?.ok && typeof math.value === "number" ? `${text}\n\u2066${math.expression} = ${fmt(math.value)}\u2069` : text,
+    })), () => epoch === ownerEpoch.current).catch(() => { /* History is best-effort. */ });
+  }, [messages, ownerId]);
   const modes: SidebarMode[] = [
     { id: "learn", label: t("mode_learn"), prompt: t("mode_learn_prompt") },
     { id: "calc", label: t("mode_calc"), prompt: t("mode_calc_prompt") },
@@ -284,18 +285,36 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   }, [workstation]);
   async function toggleHistory() {
     const next = !historyOpen; setHistoryOpen(next);
-    if (next) { try { setConversations(await listConversations()); } catch { setConversations([]); } }
+    if (next) {
+      const epoch = ownerEpoch.current;
+      try {
+        await historyQueue.current.flush();
+        if (epoch !== ownerEpoch.current) return;
+        const list = await listConversations();
+        if (epoch === ownerEpoch.current) setConversations(list);
+      } catch { if (epoch === ownerEpoch.current) setConversations([]); }
+    }
   }
   async function openConversation(id: string) {
+    const epoch = ownerEpoch.current;
     try {
       const stored = await loadMessages(id);
+      if (epoch !== ownerEpoch.current) return;
       cancelExplicitTurn();
-      conversationId.current = id; savedCount.current = stored.length; reset();
+      historyQueue.current = new ChatHistoryQueue(id); savedCount.current = stored.length; reset();
       setMessages(stored.map((m) => ({ role: m.role, text: m.text }))); setHistoryOpen(false);
     } catch { /* ignore */ }
   }
   async function removeConversation(id: string) {
-    try { await deleteConversation(id); setConversations((c) => c.filter((x) => x.id !== id)); if (conversationId.current === id) clearConversation(); } catch { /* ignore */ }
+    const epoch = ownerEpoch.current;
+    try {
+      await historyQueue.current.flush();
+      if (epoch !== ownerEpoch.current) return;
+      await deleteConversation(id);
+      if (epoch !== ownerEpoch.current) return;
+      setConversations((c) => c.filter((x) => x.id !== id));
+      if (historyQueue.current.id === id) clearConversation();
+    } catch { /* ignore */ }
   }
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [messages, isAnalyzing, streamingText]);
 
@@ -712,7 +731,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   sendRef.current = send; toggleVoiceRef.current = toggleVoice;
   useEffect(() => { const last = messages[messages.length - 1]; if (talk && last?.role === "copilot" && last.text) speakMessage(last.text, messages.length - 1); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages.length]);
-  function clearConversation() { cancelExplicitTurn(); examRef.current = newExamState(); reset(); setMessages([]); setQuestion(""); setLearnPrompt(null); conversationId.current = null; savedCount.current = 0; }
+  function clearConversation() { cancelExplicitTurn(); examRef.current = newExamState(); reset(); setMessages([]); setQuestion(""); setLearnPrompt(null); historyQueue.current = new ChatHistoryQueue(); savedCount.current = 0; }
   async function copyMessage(text: string, index: number) { await navigator.clipboard.writeText(text); setCopied(index); window.setTimeout(() => setCopied(null), 1500); }
 
   const wideViewport = useWide();
@@ -832,7 +851,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
           </div>
         </div>}
         <form onSubmit={submit} className="welcome-composer relative flex flex-wrap items-end gap-1 sm:flex-nowrap rounded-[1.75rem] border border-border/60 bg-muted/50 p-2 shadow-[0_8px_30px_-12px_hsl(var(--primary)/0.25)] transition-[border-color,box-shadow] duration-200 focus-within:border-primary/40 focus-within:shadow-[0_0_0_3px_hsl(var(--primary)/0.12),0_8px_30px_-12px_hsl(var(--primary)/0.35)]">
-          <ChatToolMenu ref={menuRef} query={slashQuery ?? toolQuery} onQuery={slashQuery === null ? setToolQuery : (q) => setQuestion("/" + q)} hasAccount={!!user} onPlus={() => { if (slashQuery !== null || toolQuery !== null) closeTools(); else setToolQuery(""); }} onPick={closeTools} onAttach={openFilePicker} level={level} onLevel={changeLevel} onAction={(id) => { if (id === "signout") { clearConversation(); void signOut(); } else { void toggleHistory(); } }} />
+          <ChatToolMenu ref={menuRef} query={slashQuery ?? toolQuery} onQuery={slashQuery === null ? setToolQuery : (q) => setQuestion("/" + q)} hasAccount={!!user} onPlus={() => { if (slashQuery !== null || toolQuery !== null) closeTools(); else setToolQuery(""); }} onPick={closeTools} onAttach={openFilePicker} level={level} onLevel={changeLevel} onAction={(id) => { if (id === "signout") { ownerEpoch.current++; clearConversation(); setHistoryOpen(false); setConversations([]); void signOut(); } else { void toggleHistory(); } }} />
           <textarea ref={composerRef} rows={1} style={{ scrollbarWidth: "none" }} aria-label={t("copilot_input")} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.nativeEvent.isComposing) return; if (slashQuery !== null && !(event.key === "Enter" && event.shiftKey) && menuRef.current?.keyDown(event.key)) { event.preventDefault(); return; } if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={t("copilot_placeholder")} className="order-first max-h-40 min-h-11 w-full min-w-0 basis-full resize-none sm:order-none sm:w-auto sm:flex-1 sm:basis-0 bg-transparent px-2 py-2.5 text-[15px] leading-5 outline-none placeholder:text-muted-foreground/70" />
           <input ref={fileInput} type="file" accept="image/*,application/pdf" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => { void onFileChosen(e.target.files?.[0]); e.target.value = ""; }} />
           {canSpeak && SpeechCtor && <button type="button" onClick={toggleTalk} aria-pressed={talk} aria-label={t(talk ? "talk_stop" : "talk_start")} title={t(talk ? "talk_stop" : "talk_start")} className={`ms-auto sm:ms-0 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${talk ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}><Volume2 className="h-[18px] w-[18px]" strokeWidth={1.75} /></button>}
