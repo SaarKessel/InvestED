@@ -13,7 +13,7 @@ export function estimateFixedLoan(principal: number, annualRatePct: number, mont
       !Number.isFinite(annualRatePct) || annualRatePct < 0 || annualRatePct > 100 ||
       !Number.isInteger(months) || months < 1 || months > 600) return null;
   const r = annualRatePct / 1200;
-  const monthlyPayment = r === 0 ? principal / months : principal * r / (1 - (1 + r) ** -months);
+  const monthlyPayment = r === 0 ? principal / months : principal * (r / -Math.expm1(-months * Math.log1p(r)));
   if (!Number.isFinite(monthlyPayment)) return null;
   const totalPaid = monthlyPayment * months;
   return { monthlyPayment, totalPaid, totalInterest: Math.max(0, totalPaid - principal), principal, months, annualRatePct };
@@ -30,4 +30,16 @@ export function fixedLoanSchedule(loan: LoanEstimate) {
     rows.push({ month, interest, principal, balance });
   }
   return rows;
+}
+
+/** Compare terms only: both estimates deliberately use the same principal and rate. */
+export function compareFixedLoanTerms(base: LoanEstimate, alternativeMonths: number) {
+  const alternative = estimateFixedLoan(base.principal, base.annualRatePct, alternativeMonths);
+  if (!alternative) return null;
+  return {
+    alternative,
+    monthlyDelta: alternative.monthlyPayment - base.monthlyPayment,
+    interestDelta: alternative.totalInterest - base.totalInterest,
+    totalDelta: alternative.totalPaid - base.totalPaid,
+  };
 }
