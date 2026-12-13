@@ -3,6 +3,7 @@
  * returns a ToolResult (value + trust + provenance). The orchestrator and the chat call tools only
  * through runTool, which also enforces the per-agent allow-list.
  */
+import { companyNewsProvenance, loadCompanyNews, loadQuote, quoteProvenance } from "../copilot/companyDesk";
 import { loadOos, type OosDeskResult, type OosRequest } from "../copilot/oosDesk";
 import { loadCopyFund, type CopyFundRequest, type CopyFundResult } from "../copilot/copyFundDesk";
 import { loadMacro, type MacroRequest, type MacroResult } from "../copilot/macroDesk";
@@ -25,7 +26,7 @@ import { runLedger, type LedgerResult } from "@/lib/predictions/ledgerDesk";
 import type { LedgerRequest } from "@/lib/predictions/ledger";
 import type { TrustClass } from "./verificationEngine";
 
-export type ToolId = "calc" | "math" | "fx" | "wb" | "macro" | "filings" | "etf" | "symbol" | "scenario" | "risk" | "rssnews" | "marketsim" | "ledger" | "oos" | "copyfund" | "dividends";
+export type ToolId = "calc" | "math" | "fx" | "wb" | "macro" | "filings" | "etf" | "symbol" | "scenario" | "risk" | "rssnews" | "marketsim" | "ledger" | "oos" | "copyfund" | "dividends" | "companyquote" | "companynews";
 export type Domain = "finance" | "market" | "knowledge" | "news";
 export interface ToolSpec { id: ToolId; domain: Domain; title: Bi; trust: TrustClass; network: boolean }
 export type ToolOutcome<T = unknown> = { ok: true; result: ToolResult<T> } | { ok: false; reason: "denied" | "unavailable" | "unknown_tool" };
@@ -42,6 +43,8 @@ export const TOOL_SPECS: Record<ToolId, ToolSpec> = {
   macro: { id: "macro", domain: "market", title: b("ECB rate and IMF outlook", "ריבית ה-ECB ותחזית ה-IMF"), trust: "DATA", network: true },
   filings: { id: "filings", domain: "market", title: b("Institutional holdings (SEC 13F)", "החזקות מוסדיות (SEC 13F)"), trust: "DATA", network: true },
   etf: { id: "etf", domain: "market", title: b("ETF holdings (SEC N-PORT)", "החזקות קרן סל (SEC N-PORT)"), trust: "DATA", network: true },
+  companyquote: { id: "companyquote", domain: "market", title: b("Company price", "מחיר מניה"), trust: "DATA", network: true },
+  companynews: { id: "companynews", domain: "news", title: b("Company headlines", "כותרות על חברה"), trust: "DATA", network: true },
   dividends: { id: "dividends", domain: "market", title: b("Dividends (paid history and estimate)", "דיבידנדים (היסטוריה והערכה)"), trust: "DATA", network: true },
   risk: { id: "risk", domain: "market", title: b("Risk metrics", "מדדי סיכון"), trust: "CALCULATION", network: true },
   ledger: { id: "ledger", domain: "finance", title: b("Prediction ledger and calibration", "רשומת תחזיות וכיול"), trust: "DATA", network: true },
@@ -82,6 +85,14 @@ const ADAPTERS: Record<ToolId, Adapter> = {
     const v: EtfResult | null = await loadEtf(req);
     return v && wrap("etf", v, { source: b("SEC EDGAR: fund Form N-PORT", "SEC EDGAR: טופס N-PORT של הקרן"), asOf: v.reportDate, state: "live",
       note: b("As reported by the fund. Only quarter-end reports are public, about 60 days after quarter end, so the holdings can be months old. Not advice.", "כפי שדווח על ידי הקרן. רק דוחות סוף רבעון פומביים, כ-60 יום אחרי הרבעון, ולכן ההחזקות עשויות להיות בנות חודשים. לא ייעוץ.") });
+  }) as Adapter,
+  companyquote: (async (symbol: string) => {
+    const value = await loadQuote(symbol);
+    return value && wrap("companyquote", value, quoteProvenance(value));
+  }) as Adapter,
+  companynews: (async (symbol: string) => {
+    const value = await loadCompanyNews(symbol);
+    return value && wrap("companynews", value, companyNewsProvenance(value));
   }) as Adapter,
   dividends: (async (req: DividendRequest) => {
     const v: DividendResult | null = await loadDividends(req);

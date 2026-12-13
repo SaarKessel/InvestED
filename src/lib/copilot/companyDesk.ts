@@ -41,31 +41,47 @@ export function parseCompanyAsk(text: string, contextSymbol: string | null = nul
   return null;
 }
 
-export interface QuoteResult { symbol: string; name: string; price: number; currency: string | null; changePercent: number | null; timestamp: string | null; freshness: string; dataSource: string | null }
+type QuoteFreshness = "current" | "recent" | "stale";
+type QuoteSource = "yahoo_finance" | "alpha_vantage";
+export interface QuoteResult { symbol: string; name: string; price: number; currency: string; changePercent: number | null; timestamp: string; freshness: QuoteFreshness; dataSource: QuoteSource }
+const validDate = (value: unknown): value is string => typeof value === "string" && Number.isFinite(Date.parse(value));
+const safeUrl = (value: unknown): value is string => {
+  if (typeof value !== "string") return false;
+  try { const u = new URL(value); return u.protocol === "https:" && !u.username && !u.password; } catch { return false; }
+};
+
 export async function loadQuote(symbol: string, fetcher: typeof fetch = fetch): Promise<QuoteResult | null> {
   try {
-  const r = await fetcher(`/api/market-quote?symbols=${encodeURIComponent(symbol)}&view=quote`);
-  if (!r.ok) return null;
-  const j = (await r.json()) as { assets?: Record<string, unknown>[] };
-  const a = j.assets?.[0];
-  if (!a || typeof a.price !== "number" || a.freshness === "unavailable" || a.isMock === true) return null;
-  return { symbol: String(a.symbol), name: String(a.name ?? a.symbol), price: a.price, currency: typeof a.currency === "string" ? a.currency : null, changePercent: typeof a.changePercent === "number" ? a.changePercent : null, timestamp: typeof a.timestamp === "string" ? a.timestamp : null, freshness: typeof a.freshness === "string" ? a.freshness : "recent", dataSource: typeof a.dataSource === "string" ? a.dataSource : null };
+    const r = await fetcher(`/api/market-quote?symbols=${encodeURIComponent(symbol)}&view=quote`);
+    if (!r.ok) return null;
+    const j = (await r.json()) as { assets?: Record<string, unknown>[] };
+    const a = j.assets?.[0];
+    if (!a || a.symbol !== symbol || typeof a.price !== "number" || !Number.isFinite(a.price) || a.price <= 0
+      || a.isMock !== false || (a.freshness !== "current" && a.freshness !== "recent" && a.freshness !== "stale")
+      || (a.dataSource !== "yahoo_finance" && a.dataSource !== "alpha_vantage")
+      || typeof a.currency !== "string" || !/^[A-Za-z]{3}$/.test(a.currency) || !validDate(a.timestamp)) return null;
+    return { symbol, name: typeof a.name === "string" && a.name.trim() ? a.name : symbol, price: a.price, currency: a.currency, changePercent: typeof a.changePercent === "number" && Number.isFinite(a.changePercent) ? a.changePercent : null, timestamp: a.timestamp, freshness: a.freshness, dataSource: a.dataSource };
   } catch { return null; }
 }
 
 export interface CompanyNewsResult { symbol: string; items: NewsItem[]; fetchedAt: string }
 export async function loadCompanyNews(symbol: string, fetcher: typeof fetch = fetch): Promise<CompanyNewsResult | null> {
   try {
-  const r = await fetcher(`/api/news?symbol=${encodeURIComponent(symbol)}`);
-  if (!r.ok) return null;
-  const j = (await r.json()) as { available?: boolean; items?: NewsItem[]; fetchedAt?: string };
-  if (!j.available || !Array.isArray(j.items) || j.items.length === 0) return null;
-  return { symbol, items: j.items.slice(0, 8), fetchedAt: j.fetchedAt ?? new Date().toISOString() };
+    const r = await fetcher(`/api/news?symbol=${encodeURIComponent(symbol)}`);
+    if (!r.ok) return null;
+    const j = (await r.json()) as { available?: boolean; items?: NewsItem[]; fetchedAt?: string };
+    if (!j.available || !Array.isArray(j.items) || !validDate(j.fetchedAt)) return null;
+    const items = j.items.filter((item) => item && typeof item.id === "string" && typeof item.title === "string" && Boolean(item.title.trim())
+      && typeof item.source === "string" && Boolean(item.source.trim()) && validDate(item.publishedAt) && safeUrl(item.url)
+      && Array.isArray(item.symbols) && item.symbols.includes(symbol) && typeof item.eventLabel?.he === "string" && typeof item.eventLabel?.en === "string").slice(0, 8);
+    return items.length ? { symbol, items, fetchedAt: j.fetchedAt } : null;
   } catch { return null; }
 }
 
 export function quoteProvenance(quote: QuoteResult): Provenance {
-  return { state: "live", source: { en: "Market data provider through the site server", he: "ספק נתוני שוק דרך שרת האתר" }, asOf: quote.timestamp ?? undefined };
+  const provider = quote.dataSource === "yahoo_finance" ? "Yahoo Finance" : "Alpha Vantage";
+  return { state: "provider", source: { en: provider, he: provider }, asOf: quote.timestamp,
+    note: { en: "Provider figure, not a real-time trading quote.", he: "נתון מהספק, לא שער מסחר בזמן אמת." } };
 }
 export function companyNewsProvenance(news: CompanyNewsResult): Provenance {
   return { state: "live", source: { en: "Yahoo Finance headline search through the site server", he: "חיפוש כותרות של Yahoo Finance דרך שרת האתר" }, asOf: news.fetchedAt, note: { en: "Headlines, dates and sources only. Full articles were not read.", he: "כותרות, תאריכים ומקורות בלבד. המאמרים המלאים לא נקראו." } };

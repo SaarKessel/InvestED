@@ -4,7 +4,7 @@
  */
 import type { TrustClass } from "./verificationEngine";
 
-export type DataState = "live" | "cached" | "fallback" | "static" | "calculated" | "synthetic";
+export type DataState = "live" | "cached" | "fallback" | "static" | "calculated" | "synthetic" | "provider";
 export interface Bi { en: string; he: string }
 export interface Provenance {
   source: Bi;
@@ -22,6 +22,7 @@ export interface ToolResult<T = unknown> { toolId: string; value: T; trust: Trus
 
 export const STATE_LABEL: Record<DataState, Bi> = {
   live: { en: "Live", he: "חי" },
+  provider: { en: "Provider", he: "נתוני ספק" },
   cached: { en: "Cached", he: "ממטמון" },
   fallback: { en: "Fallback", he: "גיבוי" },
   static: { en: "Stored list", he: "רשימה שמורה" },

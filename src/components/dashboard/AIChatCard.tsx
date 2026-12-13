@@ -34,7 +34,7 @@ import { formatRisk, knownTickers, parseRiskRequest, tickersIn, BENCHMARK, type 
 import { runPlan, shouldOrchestrate, TASK_TIMEOUT_MS } from "@/lib/copilot/orchestrate";
 import { planQuestion, type Plan } from "@/lib/copilot/planner";
 import { calculateWithPrior, isArithmeticReference, verifiedScalar } from "@/lib/copilot/resultChaining";
-import { companyNewsProvenance, loadCompanyNews, loadQuote, needsSingleCompany, quoteProvenance, type CompanyNewsResult, type QuoteResult } from "@/lib/copilot/companyDesk";
+import { needsSingleCompany, type CompanyNewsResult, type QuoteResult } from "@/lib/copilot/companyDesk";
 import { symbolFromText } from "@/lib/copilot/dividendDesk";
 import { clarificationText, planExplicitRequest } from "@/lib/copilot/engineRelease";
 import { isUnknownAnswer, notKnownText } from "@/lib/copilot/groundedAnswer";
@@ -628,16 +628,18 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
     if (plan.quote) {
       const he = /[א-ת]/.test(text);
       lastCompany.current = { symbol: plan.quote.symbol };
-      const quote = await loadQuote(plan.quote.symbol).catch(() => null);
+      const quoteOut = await runTool<QuoteResult>(plan.tools[0], plan.quote.symbol, { agentId: pickedAgent });
+      const quote = quoteOut.ok ? quoteOut.result.value : null;
       if (quote) lastCompany.current = { symbol: quote.symbol, name: quote.name };
-      push({ role: "copilot", trace, text: quote ? (he ? "הנה המחיר האחרון מהמקור, עם זמן הנתון:" : "Here is the latest provider figure, with its own timestamp:") : (he ? "לא הצלחתי לטעון עכשיו מחיר מאומת לסימול הזה, ולכן לא מציגה מספר. בדקו את הסימול ונסו שוב." : "I could not load a verified price for that symbol right now, so I am not showing a number. Check the ticker and try again."), quote, prov: quote ? quoteProvenance(quote) : undefined });
+      push({ role: "copilot", trace, text: quote ? (he ? "הנה המחיר האחרון מהמקור, עם זמן הנתון:" : "Here is the latest provider figure, with its own timestamp:") : (he ? "לא הצלחתי לטעון עכשיו מחיר מאומת לסימול הזה, ולכן לא מציגה מספר. בדקו את הסימול ונסו שוב." : "I could not load a verified price for that symbol right now, so I am not showing a number. Check the ticker and try again."), quote, prov: quoteOut.ok ? quoteOut.result.provenance : undefined });
       return;
     }
     if (plan.companynews) {
       const he = /[א-ת]/.test(text);
       lastCompany.current = { symbol: plan.companynews.symbol };
-      const news = await loadCompanyNews(plan.companynews.symbol).catch(() => null);
-      push({ role: "copilot", trace, text: news ? (he ? "תקציר הכותרות האחרונות. נקראו כותרות, תאריכים ומקורות בלבד, לא המאמרים המלאים:" : "A digest of the latest headlines. Only headlines, dates and sources were read, not the full articles:") : (he ? "לא מצאתי עכשיו כותרות מאומתות על החברה הזו, ולכן לא מציגה תקציר. נסו שוב בעוד זמן מה." : "I found no verified headlines for this company right now, so I am not showing a digest. Try again later."), companynews: news, prov: news ? companyNewsProvenance(news) : undefined });
+      const newsOut = await runTool<CompanyNewsResult>(plan.tools[0], plan.companynews.symbol, { agentId: pickedAgent });
+      const news = newsOut.ok ? newsOut.result.value : null;
+      push({ role: "copilot", trace, text: news ? (he ? "תקציר הכותרות האחרונות. נקראו כותרות, תאריכים ומקורות בלבד, לא המאמרים המלאים:" : "A digest of the latest headlines. Only headlines, dates and sources were read, not the full articles:") : (he ? "לא מצאתי עכשיו כותרות מאומתות על החברה הזו, ולכן לא מציגה תקציר. נסו שוב בעוד זמן מה." : "I found no verified headlines for this company right now, so I am not showing a digest. Try again later."), companynews: news, prov: newsOut.ok ? newsOut.result.provenance : undefined });
       return;
     }
     if (plan.dividends) {

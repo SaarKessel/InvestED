@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { auditResult, FRESH_LIMIT_DAYS, TOOL_FRESH_LIMIT_DAYS } from "./claims";
 import type { DataState, ToolResult } from "./envelope";
 const now = Date.parse("2026-10-03T12:00:00Z");
-const states: DataState[] = ["live", "cached", "fallback", "static", "calculated", "synthetic"];
+const states: DataState[] = ["live", "cached", "fallback", "static", "calculated", "synthetic", "provider"];
 const rows = states.flatMap((state) => ["market", "filings", "etf", "macro"].flatMap((tool) => [-1, 0, 1].map((delta) => [state, tool, delta] as const)));
 describe("[sweep] B161 provenance freshness limits honor source publication cadence", () => {
   it.each(rows)("state %s tool %s boundary delta %s", (state, toolId, delta) => {

@@ -59,16 +59,25 @@ describe("planner routes for the company desk", () => {
 
 describe("company desk loaders", () => {
   it("returns only verified quotes", async () => {
-    const asset = { symbol: "AAPL", name: "Apple", price: 250.5, currency: "USD", changePercent: 1.2, timestamp: "2026-12-12T21:00:00Z", freshness: "recent", dataSource: "yahoo_finance", history: [] };
+    const asset = { symbol: "AAPL", name: "Apple", price: 250.5, currency: "USD", changePercent: 1.2, timestamp: "2026-12-12T21:00:00Z", freshness: "recent", dataSource: "yahoo_finance", isMock: false, history: [] };
     expect(await loadQuote("AAPL", (async () => ({ ok: true, json: async () => ({ assets: [asset] }) })) as unknown as typeof fetch)).toMatchObject({ symbol: "AAPL", price: 250.5 });
     expect(await loadQuote("AAPL", (async () => ({ ok: true, json: async () => ({ assets: [{ ...asset, price: null, freshness: "unavailable" }] }) })) as unknown as typeof fetch)).toBeNull();
     expect(await loadQuote("AAPL", (async () => ({ ok: true, json: async () => ({ assets: [{ ...asset, isMock: true }] }) })) as unknown as typeof fetch)).toBeNull();
     expect(await loadQuote("AAPL", (async () => { throw new Error("network"); }) as unknown as typeof fetch)).toBeNull();
     expect(await loadQuote("AAPL", (async () => ({ ok: true, json: async () => { throw new Error("html"); } }) as unknown as typeof fetch))).toBeNull();
   });
+  it("rejects quotes with mismatched symbols or unusable source fields", async () => {
+    const asset = { symbol: "AAPL", price: 250, currency: "USD", timestamp: "2026-12-12T21:00:00Z", freshness: "recent", dataSource: "yahoo_finance", isMock: false };
+    for (const override of [{ symbol: "MSFT" }, { price: -1 }, { dataSource: null }, { timestamp: "invalid" }, { currency: null }, { freshness: "simulated" }]) {
+      const fetcher = (async () => ({ ok: true, json: async () => ({ assets: [{ ...asset, ...override }] }) })) as unknown as typeof fetch;
+      expect(await loadQuote("AAPL", fetcher)).toBeNull();
+    }
+  });
   it("serves headline items or nothing", async () => {
     const item = { id: "1", title: "t", url: "https://example.com", source: "s", publishedAt: "2026-12-12T10:00:00Z", symbols: ["AAPL"], eventType: "earnings", classificationSource: "deterministic_headline_rules", implicationsSource: "none", eventLabel: { he: "דוחות", en: "Earnings" }, keyFacts: { he: [], en: [] }, implications: { he: [], en: [] } };
     expect(await loadCompanyNews("AAPL", (async () => ({ ok: true, json: async () => ({ available: true, items: [item], fetchedAt: "2026-12-13T10:00:00Z" }) })) as unknown as typeof fetch)).toMatchObject({ symbol: "AAPL" });
     expect(await loadCompanyNews("AAPL", (async () => ({ ok: true, json: async () => ({ available: false, items: [] }) })) as unknown as typeof fetch)).toBeNull();
+    const fetcher = (async () => ({ ok: true, json: async () => ({ available: true, items: [{ ...item, symbols: ["MSFT"] }, { ...item, url: "http://example.com" }], fetchedAt: "2026-12-13T10:00:00Z" }) })) as unknown as typeof fetch;
+    expect(await loadCompanyNews("AAPL", fetcher)).toBeNull();
   });
 });

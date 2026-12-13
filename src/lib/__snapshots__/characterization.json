@@ -741,7 +741,9 @@
  {
   "q": "מה המחיר של NVDA",
   "route": "quote",
-  "tools": [],
+  "tools": [
+   "companyquote"
+  ],
   "intent": "asset_analysis",
   "engines": [
    "market"

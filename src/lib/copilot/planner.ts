@@ -69,11 +69,11 @@ export function planQuestion(text: string, contextSymbol: string | null = null):
     { text: b("Loaded the list of dividends actually paid from Yahoo Finance public chart data and summed the last 12 months. The expected figure is an estimate from the last payment and its frequency, not a declared payout.", "טענתי את רשימת הדיבידנדים ששולמו בפועל מנתוני הגרף הציבוריים של Yahoo Finance וסכמתי את 12 החודשים האחרונים. הנתון הצפוי הוא הערכה לפי התשלום האחרון והתדירות, לא סכום שהוכרז."), trust: "DATA" },
     { text: b("No model chose or changed any number.", "אף מודל לא בחר או שינה מספר.") }] };
   const companyAsk = parseCompanyAsk(text, contextSymbol);
-  if (companyAsk?.kind === "price") return { tools: [], route: "quote", quote: { symbol: companyAsk.symbol }, trace: [
+  if (companyAsk?.kind === "price") return { tools: ["companyquote"], route: "quote", quote: { symbol: companyAsk.symbol }, trace: [
     { text: b("Recognized a request for a stock price.", "זיהיתי בקשה למחיר מניה.") },
     { text: b("Loaded the latest figure from the market data provider through the site server and showed it with its own timestamp and freshness. It is a provider figure, not a real-time trading quote.", "טענתי את הנתון האחרון מספק נתוני השוק דרך שרת האתר והצגתי אותו עם חותמת הזמן והטריות שלו. זהו נתון ספק, לא שער מסחר בזמן אמת."), trust: "DATA" },
     { text: b("No model chose or changed any number.", "אף מודל לא בחר או שינה מספר.") }] };
-  if (companyAsk?.kind === "news") return { tools: [], route: "companynews", companynews: { symbol: companyAsk.symbol }, trace: [
+  if (companyAsk?.kind === "news") return { tools: ["companynews"], route: "companynews", companynews: { symbol: companyAsk.symbol }, trace: [
     { text: b("Recognized a request for company news.", "זיהיתי בקשה לחדשות על חברה.") },
     { text: b("Searched Yahoo Finance headlines for this company through the site server. Only headlines, dates, sources and links are shown; full articles were not read, and the digest says so.", "חיפשתי כותרות של Yahoo Finance על החברה דרך שרת האתר. מוצגות כותרות, תאריכים, מקורות וקישורים בלבד; המאמרים המלאים לא נקראו, והתקציר אומר זאת במפורש."), trust: "DATA" },
     { text: b("No model wrote or summarized any headline.", "אף מודל לא כתב או סיכם כותרת.") }] };
