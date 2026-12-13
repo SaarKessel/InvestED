@@ -36,7 +36,7 @@ export function ChatDividendCard({ data }: { data: DividendResult }) {
                 <p className="mt-1">{he ? `בקצב של ${e.perYear} תשלומים בשנה ובסכום האחרון ${money(e.lastAmount, c)}: ` : `At ${e.perYear} payments a year and the last amount ${money(e.lastAmount, c)}: `}<span className="font-semibold">{money(e.annualPerShare, c)} {he ? "למניה בשנה" : "per share a year"}</span></p>
                 {sh !== null && <p className="mt-1" data-testid="dividend-shares-expected">{he ? `על ${sh} מניות: בערך ` : `On ${sh} shares: about `}{total(e.annualPerShare * sh, c)} {he ? "בשנה" : "a year"}</p>}
                 {e.yieldPct !== null && <p className="mt-1 text-muted-foreground">{he ? "תשואה צפויה לפי המחיר הנוכחי" : "Implied yield at the current price"}: {e.yieldPct}%</p>}
-                {e.nextDateApprox && <p className="mt-1 text-muted-foreground">{he ? "מועד משוער לתשלום הבא (לפי המרווח ההיסטורי): " : "Approximate next ex-dividend date (from the past spacing): "}{e.nextDateApprox}</p>}
+                {e.nextDateApprox && <p className="mt-1 text-muted-foreground">{he ? "מועד אקס-דיבידנד משוער (לפי המרווח ההיסטורי): " : "Approximate next ex-dividend date (from the past spacing): "}{e.nextDateApprox}</p>}
               </div>
             ) : (
               <p className="mt-1">{data.stopped ? (he ? "התשלומים האחרונים ישנים מדי, ייתכן שהחלוקה הופסקה, ולכן אין הערכה." : "The last payment is too old and the dividend may have stopped, so there is no estimate.") : (he ? "אין מספיק היסטוריה להערכה." : "Not enough history to estimate.")}</p>

@@ -11,7 +11,7 @@ import type { Provenance } from "../intelligence/envelope";
 
 export type CompanyAsk = { kind: "price" | "news"; symbol: string };
 const DEFINITIONAL = /^(?:(?:what|מה) (?:is|are|זה|זאת|הם)|מהי|מהו|הסבר(?:י)?|תסביר(?:י)?|explain)/i;
-const PRICE_EXPLICIT = /\b(?:share|stock)?\s*price\b|\bquote\b|מחיר מניית|מחיר (?:ה)?מניה|שער (?:ה)?מניה|כמה עולה מניית|כמה שווה מניית/i;
+const PRICE_EXPLICIT = /\b(?:share|stock)?\s*price\b|\bquote\b|מחיר|שער|כמה עולה|כמה שווה/i;
 const PRICE_CONTEXT = /מחיר|שער|כמה עולה|כמה שווה|\b(?:price|quote|worth|trading at)\b/i;
 const NEWS_CUE = /\bnews\b|headlines|what(?:'s| is) new|עדכונים|חדשות|מה חדש/i;
 
@@ -24,7 +24,9 @@ export function parseCompanyAsk(text: string, contextSymbol: string | null = nul
   const symbol = own ?? contextSymbol;
   if (!symbol) return null;
   if (NEWS_CUE.test(t)) return { kind: "news", symbol };
-  if (PRICE_EXPLICIT.test(t) || (!own && PRICE_CONTEXT.test(t))) return { kind: "price", symbol };
+  // A share count makes it a position-value question, not a price quote; the asset analysis path owns those.
+  const hasShareCount = /\d[\d, ]*\s*(?:מניות|מניה|יחידות|shares?|units?)/i.test(t);
+  if (!hasShareCount && (PRICE_EXPLICIT.test(t) || (!own && PRICE_CONTEXT.test(t)))) return { kind: "price", symbol };
   return null;
 }
 

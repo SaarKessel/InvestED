@@ -740,7 +740,7 @@
  },
  {
   "q": "מה המחיר של NVDA",
-  "route": "copilot",
+  "route": "quote",
   "tools": [],
   "intent": "asset_analysis",
   "engines": [

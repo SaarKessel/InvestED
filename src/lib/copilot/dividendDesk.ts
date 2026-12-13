@@ -21,6 +21,18 @@ const NAMES: [RegExp, string][] = [
   [/\bpepsi(?:co)?\b|פפסי/i, "PEP"], [/\bexxon\b|אקסון/i, "XOM"], [/\bchevron\b|שברון/i, "CVX"], [/\bmcdonald'?s\b|מקדונלד/i, "MCD"], [/\bverizon\b|וריזון/i, "VZ"],
   [/\bprocter\b|פרוקטר/i, "PG"], [/\bwalmart\b|וולמארט/i, "WMT"], [/\bjpmorgan\b|ג'?יי ?פי ?מורגן/i, "JPM"], [/\bnvidia\b|אנבידיה|אנבדיה/i, "NVDA"], [/\bintel\b|אינטל/i, "INTC"],
   [/\bat&t\b/i, "T"], [/\bdisney\b|דיסני/i, "DIS"], [/\bvisa\b|ויזה/i, "V"], [/\bpfizer\b|פייזר/i, "PFE"], [/\bcisco\b|סיסקו/i, "CSCO"], [/\bs&p ?500\b|אס ?אנד ?פי/i, "VOO"],
+  [/\btesla\b|טסלה/i, "TSLA"], [/\bamazon\b|אמזון/i, "AMZN"], [/\b(?:alphabet|google)\b|אלפבית|גוגל/i, "GOOGL"], [/\bmeta\b|מטא/i, "META"],
+  [/\bnetflix\b|נטפליקס/i, "NFLX"], [/\bamd\b/i, "AMD"], [/\bbroadcom\b|ברודקום/i, "AVGO"], [/\bberkshire\b|ברקשייר/i, "BRK-B"],
+  [/\beli lilly\b|\blilly\b|לילי/i, "LLY"], [/\btoyota\b|טויוטה/i, "TM"], [/\bmastercard\b|מסטרקארד/i, "MA"], [/\bhome depot\b|הום דיפו/i, "HD"],
+  [/\bcostco\b|קוסטקו/i, "COST"], [/\bamd\b|איי אם די/i, "AMD"], [/\boracle\b|אורקל/i, "ORCL"], [/\bsalesforce\b|סיילספורס/i, "CRM"],
+  [/\badobe\b|אדובי/i, "ADBE"], [/\bnike\b|נייקי/i, "NKE"], [/\bstarbucks\b|סטארבקס/i, "SBUX"], [/\bboeing\b|בואינג/i, "BA"],
+  [/\bcaterpillar\b|קטרפילר/i, "CAT"], [/\bgoldman sachs\b|גולדמן/i, "GS"], [/\bmorgan stanley\b|מורגן סטנלי/i, "MS"], [/\bamerican express\b|אמריקן אקספרס/i, "AXP"],
+  [/\bunitedhealth\b|יונייטד הלת'?/i, "UNH"], [/\bmoderna\b|מודרנה/i, "MRNA"], [/\bpalantir\b|פלנטיר/i, "PLTR"], [/\bcrowdstrike\b|קראודסטרייק/i, "CRWD"],
+  [/\bcoinbase\b|קוינבייס/i, "COIN"], [/\bshopify\b|שופיפיי/i, "SHOP"], [/\buber\b|אובר/i, "UBER"], [/\bairbnb\b|אירביאנבי/i, "ABNB"],
+  [/\bqualcomm\b|קוואלקום/i, "QCOM"], [/\btexas instruments\b|טקסס אינסטרומנטס/i, "TXN"], [/\bmicron\b|מיקרון/i, "MU"], [/\bapplied materials\b|אפלייד מטריאלס/i, "AMAT"],
+  [/\bnovo nordisk\b|נובו נורדיסק/i, "NVO"], [/\bsap\b/i, "SAP"], [/\basml\b/i, "ASML"], [/\btaiwan semiconductor\b|\btsmc\b|טייוואן סמיקונדקטור/i, "TSM"],
+  [/\bshell\b|של\b/i, "SHEL"], [/\btotalenergies\b|\btotal\b|טוטאל/i, "TTE"], [/\bnasdaq\b|נאסד"?ק/i, "QQQ"], [/\bsofi\b|סופי/i, "SOFI"],
+  [/\brivian\b|ריביאן/i, "RIVN"], [/\blucid\b|לוסיד/i, "LCID"], [/\bford\b|פורד/i, "F"], [/\bgeneral motors\b|ג'?נרל מוטורס/i, "GM"],
 ];
 const NOT_TICKERS = new Set(["ETF", "ETFS", "USD", "ILS", "NIS", "EUR", "SEC", "USA", "THE", "AND", "FOR", "HOW", "MUCH", "DID", "PAY", "PAID", "DO", "I", "A", "AI", "FAQ", "IRA", "GDP", "CPI", "TTM", "DRIP", "YIELD", "EPS", "IPO", "ATM", "AM", "PM", "IS", "OF", "TO", "IN", "ON", "OR", "MY", "ME", "WILL", "GET", "CAN", "WHAT", "WHEN", "ARE", "HAS", "ANY", "US", "UK", "EU", "OK", "CAGR", "CEO", "CFO", "YTD", "NYSE", "ATH", "AUM"]);
 const DIV_CUE = /dividends?|payouts?|דיבידנד|דיבידנדים|דיביד/i;

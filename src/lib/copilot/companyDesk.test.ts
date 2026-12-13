@@ -16,6 +16,10 @@ describe("company ask parsing", () => {
     expect(parseCompanyAsk(text, "AAPL")).toBeNull();
   });
   it("requires a symbol or a remembered one", () => expect(parseCompanyAsk("מה החדשות?")).toBeNull());
+  it("never takes a position-value question as a price quote", () => expect(parseCompanyAsk("כמה שווה 199 מניות של TSLA?")).toBeNull());
+  it.each([["מה מחיר מניית טסלה?", "TSLA"], ["Tesla news", "TSLA"], ["דיבידנד קוקה קולה", "KO"], ["מחיר אמזון", "AMZN"], ["חדשות אנבידיה", "NVDA"], ["Google stock price", "GOOGL"]])("resolves the widened name table: %s", (text, symbol) => {
+    expect(parseCompanyAsk(text)?.symbol ?? parseDividendRequest(text)?.symbol).toBe(symbol);
+  });
 });
 
 describe("dividend follow-ups with a remembered company", () => {

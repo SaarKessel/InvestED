@@ -26,6 +26,13 @@ describe("dividend card", () => {
     expect(html).toContain("הערכה, לא הכרזה");
     expect(html).not.toContain("Paid in the last");
   });
+  it("both locales call the estimated date an ex-dividend date, not a payment date", () => {
+    const en = render("en", mk(Q, 100));
+    const he = render("he", mk(Q, 100));
+    expect(en).toContain("Approximate next ex-dividend date");
+    expect(he).toContain("מועד אקס-דיבידנד משוער");
+    expect(he).not.toContain("מועד משוער לתשלום הבא");
+  });
   it("no dividends: honest empty state, no estimate block", () => {
     const html = render("en", mk([], null));
     expect(html).toContain('data-testid="dividend-none"');
