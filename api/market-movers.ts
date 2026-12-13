@@ -117,27 +117,17 @@ async function fromWatchlist(): Promise<MoversPayload> {
   };
 }
 
-export default async function handler(_req: MoversRequest, res: MoversResponse) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=600");
+let inFlight: Promise<MoversPayload> | null = null;
 
-  const cached = cache.get("movers");
-  if (cached) {
-    res.status(200).json(cached);
-    return;
-  }
-
-  // The screener is a best-effort capability: ANY failure falls back to
-  // the labeled bounded-watchlist computation, and only a watchlist
-  // failure surfaces the honest unavailable state.
-  let payload: MoversPayload;
+async function loadMovers(): Promise<MoversPayload> {
+  // Keep the existing labeled watchlist fallback when the screener fails.
   try {
-    payload = await fromScreener();
+    return await fromScreener();
   } catch {
     try {
-      payload = await fromWatchlist();
+      return await fromWatchlist();
     } catch {
-      payload = {
+      return {
         available: false,
         coverage: null,
         watchlistSize: null,
@@ -147,7 +137,16 @@ export default async function handler(_req: MoversRequest, res: MoversResponse) 
       };
     }
   }
+}
 
-  cache.set("movers", payload);
+export default async function handler(_req: MoversRequest, res: MoversResponse) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  const payload = cache.get("movers") ?? await (inFlight ??= loadMovers()
+    .then(result => {
+      if (result.available) cache.set("movers", result);
+      return result;
+    })
+    .finally(() => { inFlight = null; }));
+  res.setHeader("Cache-Control", payload.available ? "s-maxage=300, stale-while-revalidate=600" : "no-store");
   res.status(200).json(payload);
 }
