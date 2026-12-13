@@ -53,6 +53,8 @@ interface NewsPayload {
 }
 
 const cache = createTtlCache<NewsPayload>({ ttlMs: CACHE_TTL_MS });
+const pending = new Map<string, Promise<NewsPayload>>();
+const SUCCESS_CACHE = "s-maxage=900, stale-while-revalidate=1800";
 
 interface YahooSearchNewsEntry {
   uuid?: string;
@@ -75,6 +77,7 @@ async function fetchYahooNewsQuery(query: string): Promise<RawNewsItem[]> {
     `?q=${encodeURIComponent(query)}&newsCount=${NEWS_COUNT}&quotesCount=0&enableFuzzyQuery=false`;
   const response = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+    signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) {
     throw new Error(`Yahoo Finance news search returned HTTP ${response.status}`);
@@ -117,24 +120,7 @@ async function fetchYahooNews(): Promise<RawNewsItem[]> {
   return merged;
 }
 
-export default async function handler(req: NewsRequest, res: NewsResponse) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Cache-Control", "s-maxage=900, stale-while-revalidate=1800");
-
-  const symbolRaw = req.query?.symbol;
-  const symbolParam = Array.isArray(symbolRaw) ? symbolRaw[0] : symbolRaw;
-  const symbol = typeof symbolParam === "string" && /^[A-Z0-9.\-^=]{1,10}$/i.test(symbolParam) ? symbolParam.toUpperCase() : null;
-  if (symbolParam !== undefined && !symbol) {
-    res.status(400).json({ error: "invalid symbol" });
-    return;
-  }
-  const cacheKey = symbol ? `news:${symbol}` : "news";
-  const cached = cache.get(cacheKey);
-  if (cached) {
-    res.status(200).json(cached);
-    return;
-  }
-
+async function loadPayload(symbol: string | null): Promise<NewsPayload> {
   let payload: NewsPayload;
   try {
     const raw = symbol ? await fetchYahooNewsQuery(symbol) : await fetchYahooNews();
@@ -144,8 +130,8 @@ export default async function handler(req: NewsRequest, res: NewsResponse) {
     payload = {
       available: events.length > 0,
       feedProvider: "yahoo_finance_search",
-      cacheTtlSeconds: CACHE_TTL_MS / 1000,
-      staleWhileRevalidateSeconds: 1800,
+      cacheTtlSeconds: events.length ? CACHE_TTL_MS / 1000 : 0,
+      staleWhileRevalidateSeconds: events.length ? 1800 : 0,
       items: events.map(({ summary: _providerSummary, ...event }) => ({
         ...event,
         eventLabel: { he: eventTypeLabel(event.eventType, "he"), en: eventTypeLabel(event.eventType, "en") },
@@ -155,9 +141,40 @@ export default async function handler(req: NewsRequest, res: NewsResponse) {
       fetchedAt: new Date().toISOString(),
     };
   } catch {
-    payload = { available: false, feedProvider: "yahoo_finance_search", cacheTtlSeconds: CACHE_TTL_MS / 1000, staleWhileRevalidateSeconds: 1800, items: [], fetchedAt: new Date().toISOString() };
+    payload = { available: false, feedProvider: "yahoo_finance_search", cacheTtlSeconds: 0, staleWhileRevalidateSeconds: 0, items: [], fetchedAt: new Date().toISOString() };
   }
 
-  cache.set(cacheKey, payload);
+  return payload;
+}
+
+export default async function handler(req: NewsRequest, res: NewsResponse) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+
+  const symbolRaw = req.query?.symbol;
+  const symbolParam = Array.isArray(symbolRaw) ? symbolRaw[0] : symbolRaw;
+  const symbol = typeof symbolParam === "string" && /^[A-Z0-9.\-^=]{1,10}$/i.test(symbolParam) ? symbolParam.toUpperCase() : null;
+  if (symbolParam !== undefined && !symbol) {
+    res.setHeader("Cache-Control", "no-store");
+    res.status(400).json({ error: "invalid symbol" });
+    return;
+  }
+  const cacheKey = symbol ? `news:${symbol}` : "news";
+  const cached = cache.get(cacheKey);
+  if (cached) {
+    res.setHeader("Cache-Control", SUCCESS_CACHE);
+    res.status(200).json(cached);
+    return;
+  }
+
+  let request = pending.get(cacheKey);
+  if (!request) {
+    request = loadPayload(symbol).then(payload => {
+      if (payload.available) cache.set(cacheKey, payload);
+      return payload;
+    }).finally(() => pending.delete(cacheKey));
+    pending.set(cacheKey, request);
+  }
+  const payload = await request;
+  res.setHeader("Cache-Control", payload.available ? SUCCESS_CACHE : "no-store");
   res.status(200).json(payload);
 }
