@@ -20,7 +20,7 @@ export function RecommendedPath({ diagnostic, quiz }: { diagnostic: LearningDiag
         <span><span className="font-semibold">{t(`learn_topic_${step.topic}`)}</span><span className="text-muted-foreground"> - {t(`learn_rec_why_${step.reason}`)}</span></span>
       </li>)}</ol>
       {result.weakCount > result.steps.length && <p className="mt-3 text-xs text-muted-foreground">{t("learn_rec_more").replace("{n}", String(result.weakCount - result.steps.length))}</p>}
-      <Link to="/chat" className="mt-4 inline-block text-sm font-semibold text-primary underline">{t("learn_rec_ask")}</Link>
+      {result.steps[0] && <Link to="/chat" state={{ learningTopic: result.steps[0].topic }} className="mt-4 inline-block text-sm font-semibold text-primary underline">{t("learn_rec_ask")}</Link>}
     </>}
   </CardContent></Card>;
 }

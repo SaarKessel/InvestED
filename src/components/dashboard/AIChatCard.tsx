@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { learningPrompt } from "@/lib/learningPrompt";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { isCareerLaunchRequest } from "@/lib/career/chatRoute";
 import { Check, Clipboard, Mic, Square, RotateCcw, Volume2, VolumeX, ArrowUp, Paperclip } from "lucide-react";
@@ -109,7 +110,8 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   const botIdRef = useRef<string | undefined>(undefined);
   const historyRef = useRef<{ q: string; a: string }[]>([]);
   const navigate = useNavigate();
-  const toolOpen = toolForPath(useLocation().pathname) !== null;
+  const location = useLocation();
+  const toolOpen = toolForPath(location.pathname) !== null;
   const { user, guest, loading: authLoading, signOut, exitGuest } = useAuth();
   const examRef = useRef(newExamState());
   const memoryApi = useMemo(() => (user ? defaultMemoryApi(user.id) : undefined), [user]);
@@ -120,6 +122,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   const [saved, setSaved] = useState<SavedAnswer[]>([]);
   useEffect(() => { setSaved(user ? loadSaved(user.id) : []); }, [user]);
   const [question, setQuestion] = useState("");
+  const [learnPrompt, setLearnPrompt] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [dismissedPanel, setDismissedPanel] = useState<number | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
@@ -152,6 +155,14 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   const slashQuery = question.startsWith("/") ? question.slice(1) : null;
   const closeTools = () => { setToolQuery(null); setQuestion((q) => q.startsWith("/") ? "" : q); };
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (location.pathname !== "/chat" || !(user || guest)) return;
+    const prompt = learningPrompt(location.state, language === "he" ? "he" : "en");
+    if (!prompt) return;
+    setLearnPrompt(prompt);
+    navigate("/chat", { replace: true, state: null });
+  }, [guest, language, location.pathname, location.state, navigate, user]);
+
   const fileInput = useRef<HTMLInputElement>(null);
   const [fileBusy, setFileBusy] = useState(false);
   const [pendingFile, setPendingFile] = useState<PreparedFile | null>(null);
@@ -701,7 +712,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   sendRef.current = send; toggleVoiceRef.current = toggleVoice;
   useEffect(() => { const last = messages[messages.length - 1]; if (talk && last?.role === "copilot" && last.text) speakMessage(last.text, messages.length - 1); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages.length]);
-  function clearConversation() { cancelExplicitTurn(); examRef.current = newExamState(); reset(); setMessages([]); setQuestion(""); conversationId.current = null; savedCount.current = 0; }
+  function clearConversation() { cancelExplicitTurn(); examRef.current = newExamState(); reset(); setMessages([]); setQuestion(""); setLearnPrompt(null); conversationId.current = null; savedCount.current = 0; }
   async function copyMessage(text: string, index: number) { await navigator.clipboard.writeText(text); setCopied(index); window.setTimeout(() => setCopied(null), 1500); }
 
   const wideViewport = useWide();
@@ -812,6 +823,14 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
           </div>
         )}
         {(pendingFile || fileNote) && <p className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">{pendingFile ? <><Paperclip className="h-3.5 w-3.5" />{pendingFile.name}<button type="button" onClick={() => setPendingFile(null)} className="underline">{t("file_remove")}</button></> : fileNote}</p>}
+        {learnPrompt && <div className="mb-2 rounded-xl border border-primary/25 bg-card p-3 text-sm" data-testid="learning-chat-prompt">
+          <p className="font-semibold">{t("learn_chat_suggestion")}</p>
+          <p className="mt-1">{learnPrompt}</p>
+          <div className="mt-2 flex flex-wrap gap-3">
+            <button type="button" className="min-h-9 font-semibold text-primary" onClick={() => { setQuestion((draft) => draft.trim() ? `${draft.trimEnd()}\n\n${learnPrompt}` : learnPrompt); setLearnPrompt(null); composerRef.current?.focus(); }}>{t(question.trim() ? "learn_chat_add" : "learn_chat_use")}</button>
+            <button type="button" className="min-h-9 text-muted-foreground" onClick={() => setLearnPrompt(null)}>{t("learn_chat_dismiss")}</button>
+          </div>
+        </div>}
         <form onSubmit={submit} className="welcome-composer relative flex flex-wrap items-end gap-1 sm:flex-nowrap rounded-[1.75rem] border border-border/60 bg-muted/50 p-2 shadow-[0_8px_30px_-12px_hsl(var(--primary)/0.25)] transition-[border-color,box-shadow] duration-200 focus-within:border-primary/40 focus-within:shadow-[0_0_0_3px_hsl(var(--primary)/0.12),0_8px_30px_-12px_hsl(var(--primary)/0.35)]">
           <ChatToolMenu ref={menuRef} query={slashQuery ?? toolQuery} onQuery={slashQuery === null ? setToolQuery : (q) => setQuestion("/" + q)} hasAccount={!!user} onPlus={() => { if (slashQuery !== null || toolQuery !== null) closeTools(); else setToolQuery(""); }} onPick={closeTools} onAttach={openFilePicker} level={level} onLevel={changeLevel} onAction={(id) => { if (id === "signout") { clearConversation(); void signOut(); } else { void toggleHistory(); } }} />
           <textarea ref={composerRef} rows={1} style={{ scrollbarWidth: "none" }} aria-label={t("copilot_input")} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.nativeEvent.isComposing) return; if (slashQuery !== null && !(event.key === "Enter" && event.shiftKey) && menuRef.current?.keyDown(event.key)) { event.preventDefault(); return; } if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={t("copilot_placeholder")} className="order-first max-h-40 min-h-11 w-full min-w-0 basis-full resize-none sm:order-none sm:w-auto sm:flex-1 sm:basis-0 bg-transparent px-2 py-2.5 text-[15px] leading-5 outline-none placeholder:text-muted-foreground/70" />
