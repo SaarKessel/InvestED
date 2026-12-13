@@ -24,6 +24,8 @@ import { ChatToolPanel } from "./ChatToolPanel";
 import { ChatToolMenu, type ChatToolMenuHandle } from "./ChatToolMenu";
 import { toolForPath } from "./chatTools";
 import { openingLine } from "@/lib/copilot/toolKeywords";
+import { ChatConceptPractice } from "./ChatConceptPractice";
+import { isAdviceRefusal } from "@/lib/copilot/multiPart";
 import { ChatRelated } from "./ChatRelated";
 import { ChatAlsoAsked } from "./ChatAlsoAsked";
 import { ChatTrace } from "./ChatTrace";
@@ -740,6 +742,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
             {message.role === "copilot" && message.question && user && <button type="button" onClick={() => setSaved(toggleSaved(user.id, message.question!, message.text))} aria-pressed={isSaved(saved, message.question, message.text)} className="mt-2 ms-3 inline-flex items-center gap-1 text-[11px] text-muted-foreground opacity-70 hover:opacity-100">{isSaved(saved, message.question, message.text) ? t("saved_done") : t("saved_do")}</button>}
             {message.fromFile && <p className="mt-2 text-[11px] text-muted-foreground">{t("file_label")}</p>}
             {message.role === "copilot" && message.question && <ChatAlsoAsked question={message.question} answer={message.text} />}
+            {message.role === "copilot" && message.question && message.response?.intent === "educational_question" && !isUnknownAnswer(message.response.text) && message.response.text !== notKnownText(questionLang(message)) && !isAdviceRefusal(message.response.text) && <ChatConceptPractice key={message.question} question={message.question} />}
             {message.role === "copilot" && message.question && <ChatRelated question={message.question} onAsk={(q) => void send(q)} />}
             {message.role === "copilot" && message.question && <FeedbackButtons question={message.question} knowledgeIds={(message.knowledge ?? []).map((k) => k.id)} lang={response?.language ?? "en"} />}
             </div>
