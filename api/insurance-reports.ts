@@ -32,6 +32,7 @@ export default async function handler(_req: Request, res: Response) {
     res.status(200).json(payload);
   } catch {
     if (cache) { res.status(200).json({ ...cache.payload, status: 'cached' }); return; }
+    res.setHeader('Cache-Control', 'no-store');
     res.status(200).json({ status: 'unavailable', reportPeriod: null, fetchedAt: null, records: [], source: INSURANCE_DATASET } satisfies Payload);
   }
 }
