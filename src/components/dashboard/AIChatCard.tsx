@@ -29,8 +29,9 @@ import { ChatAlsoAsked } from "./ChatAlsoAsked";
 import { ChatTrace } from "./ChatTrace";
 import { formatAgentResult, parseAgentRequest } from "@/lib/intelligence/superAgents";
 import { formatRisk, knownTickers, parseRiskRequest, tickersIn, BENCHMARK, type RiskDeskResult } from "@/lib/risk/riskDesk";
-import { runPlan, shouldOrchestrate } from "@/lib/copilot/orchestrate";
-import { planQuestion } from "@/lib/copilot/planner";
+import { runPlan, shouldOrchestrate, TASK_TIMEOUT_MS } from "@/lib/copilot/orchestrate";
+import { planQuestion, type Plan } from "@/lib/copilot/planner";
+import { clarificationText, planExplicitRequest } from "@/lib/copilot/engineRelease";
 import { isUnknownAnswer, notKnownText } from "@/lib/copilot/groundedAnswer";
 import { retrieve, type Passage } from "@/lib/search/retrieve";
 import { critique, findConflicts } from "@/lib/intelligence/critique";
@@ -127,6 +128,14 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   const [voiceTrace, setVoiceTrace] = useState<string[]>([]);
   const vtrace = (step: string) => setVoiceTrace((cur) => [...cur.slice(-5), step]);
   const voiceNote = !SpeechCtor ? t("voice_unsupported") : voiceError ? t(voiceError === "permission" ? "voice_error" : voiceError === "service" && isIOS() ? "voice_service_ios" : `voice_${voiceError}`) : null;
+  const explicitBusy = useRef(false);
+  const explicitTurn = useRef(0);
+  const [isExplicitBusy, setExplicitBusy] = useState(false);
+  function cancelExplicitTurn() {
+    explicitTurn.current++;
+    explicitBusy.current = false;
+    setExplicitBusy(false);
+  }
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [fileBusy, setFileBusy] = useState(false);
@@ -230,6 +239,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
     const ownerId = user?.id ?? null;
     if (conversationOwner.current === ownerId) return;
     conversationOwner.current = ownerId;
+    cancelExplicitTurn();
     conversationId.current = null;
     savedCount.current = messages.length;
   }, [user, messages]);
@@ -253,6 +263,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   async function openConversation(id: string) {
     try {
       const stored = await loadMessages(id);
+      cancelExplicitTurn();
       conversationId.current = id; savedCount.current = stored.length; reset();
       setMessages(stored.map((m) => ({ role: m.role, text: m.text }))); setHistoryOpen(false);
     } catch { /* ignore */ }
@@ -268,7 +279,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   function submit(event: FormEvent) { event.preventDefault(); void send(question); }
   async function send(raw: string) {
     const text = raw.trim();
-    if ((!text && !pendingFile) || isAnalyzing) return;
+    if ((!text && !pendingFile) || isAnalyzing || explicitBusy.current) return;
     setQuestion("");
     // Recent exchanges (verbatim, user-visible) give the rephrase layer tone and reference context.
     { const pairs: { q: string; a: string }[] = [];
@@ -299,6 +310,33 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   /** Long questions with an engine part run as an ordered plan; everything else is answered as one question. */
   async function dispatch(text: string) {
     if (!isDeepRequest(text)) {
+      const explicit = planExplicitRequest(text);
+      if (explicit) {
+        const turn = ++explicitTurn.current;
+        const lang = /[א-ת]/.test(text) ? "he" : "en";
+        const he = lang === "he";
+        const push = (message: Message) => { if (explicitTurn.current === turn) setMessages((current) => [...current, message]); };
+        explicitBusy.current = true;
+        setExplicitBusy(true);
+        try {
+          for (const [i, step] of explicit.steps.entries()) {
+            if (explicitTurn.current !== turn) return;
+            const number = i + 1;
+            push({ role: "copilot", text: `${he ? "חלק" : "Part"} ${number}/${explicit.steps.length}: ${step.text}` });
+            if (step.clarification) { push({ role: "copilot", text: clarificationText(step.clarification, lang) }); continue; }
+            const messages: Message[] = [];
+            const outcome = await runPlan([{ index: 0, text: step.text, route: step.plan.route, tools: step.plan.tools }], async () => {
+              await answerOne(step.text, (message) => { messages.push(message); }, step.plan);
+            }, { timeoutMs: TASK_TIMEOUT_MS });
+            if (outcome[0].status === "done") messages.forEach(push);
+            else push({ role: "copilot", text: he ? "לא הצלחתי להשלים את החלק הזה. לא מוצגת תוצאה חלופית." : "I could not complete this part. No substitute result is shown." });
+          }
+          if (explicit.dropped) push({ role: "copilot", text: he ? `${explicit.dropped} חלקים נוספים לא עובדו. אפשר לשלוח אותם בנפרד.` : `${explicit.dropped} additional parts were not processed. You can ask them separately.` });
+        } finally {
+          if (explicitTurn.current === turn) { explicitBusy.current = false; setExplicitBusy(false); }
+        }
+        return;
+      }
       const d = decompose(text);
       if (shouldOrchestrate(text, d, planQuestion(text).route)) {
         const he = language === "he";
@@ -348,12 +386,12 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
       if (hit.length) setMessages((current) => [...current, { role: "copilot", text: recallLine(hit, language === "he" ? "he" : "en") }]);
     } catch { /* memory unavailable: say nothing */ }
   }
-  async function answerOne(text: string, emit?: (m: Message) => void) {
+  async function answerOne(text: string, emit?: (m: Message) => void, planned?: Plan) {
     if (isDeepRequest(text)) return answerCore(text);
-    const plan = planQuestion(text);
+    const plan = planned ?? planQuestion(text);
     const started = Date.now();
     let ok = true;
-    try { await answerCore(text, emit); } catch (e) { ok = false; throw e; } finally {
+    try { await answerCore(text, emit, planned); } catch (e) { ok = false; throw e; } finally {
       recordTrace({ at: Date.now(), route: plan.route, tools: plan.tools, ms: Date.now() - started, ok, failedChecks: ok ? [] : ["error"], live: "none", question: text });
     }
   }
@@ -395,12 +433,12 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
     return true;
   }
 
-  async function answerCore(text: string, emit?: (m: Message) => void) {
+  async function answerCore(text: string, emit?: (m: Message) => void, planned?: Plan) {
     const push = emit ?? ((m: Message) => setMessages((current) => [...current, m]));
-    const agentReq = parseAgentRequest(text);
+    const agentReq = planned ? null : parseAgentRequest(text);
     if (agentReq && agentReq.agent.id === "risk" && await answerRisk(agentReq.question, true, emit)) return;
-    if (!agentReq && await answerRisk(text, false, emit)) return;
-    if (!agentReq && await answerNews(text, emit)) return;
+    if (!planned && !agentReq && await answerRisk(text, false, emit)) return;
+    if (!planned && !agentReq && await answerNews(text, emit)) return;
     if (agentReq) {
       const lang = /[א-ת]/.test(agentReq.question) ? "he" : "en";
       const result = agentReq.agent.run(agentReq.question, lang);
@@ -435,7 +473,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
       setMessages((current) => current.map((m, i) => i === at.i ? { role: "copilot", text: result.text ? result.text + (result.missing.length ? `\n\n${t("deep_missing")} ${result.missing.join(", ")}` : "") : t("deep_none"), trace: result.text ? trace : undefined, deep: result.text ? { steps: result.steps.length, reworded: result.reworded } : undefined, question: result.text ? q : undefined } : m));
       return;
     }
-    const symQ = parseSymbolQuestion(text);
+    const symQ = planned ? null : parseSymbolQuestion(text);
     if (symQ) {
       const symOut = await runTool<SymbolInfo>("symbol", symQ, { agentId: pickedAgent });
       const info = symOut.ok ? symOut.result.value : null;
@@ -448,7 +486,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
         return;
       }
     }
-    const plan = routeRequest(text).plan;
+    const plan = planned ?? routeRequest(text).plan;
     const trace = plan.trace;
     const keywordPath = plan.toolPath ?? null;
     const keywordTool = keywordPath ? toolForPath(keywordPath) : null;
@@ -551,8 +589,9 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
       return;
     }
     if (plan.math) {
-      const mOut = await runTool(plan.tools[0], text, { agentId: pickedAgent });
-      push( { role: "copilot", trace, text: /[א-ת]/.test(text) ? "הנה החישוב:" : "Here is the calculation:", math: plan.math, prov: mOut.ok ? mOut.result.provenance : undefined });
+      const mOut = plan.math.ok ? await runTool(plan.tools[0], text, { agentId: pickedAgent }) : null;
+      const he = /[א-ת]/.test(text);
+      push({ role: "copilot", trace, text: plan.math.ok ? (he ? "הנה החישוב:" : "Here is the calculation:") : (he ? "לא התקבלה תוצאה לחישוב הזה." : "This calculation has no result."), math: plan.math, prov: mOut?.ok ? mOut.result.provenance : undefined });
       return;
     }
     const deskKind = plan.desk ?? null;
@@ -586,7 +625,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   sendRef.current = send; toggleVoiceRef.current = toggleVoice;
   useEffect(() => { const last = messages[messages.length - 1]; if (talk && last?.role === "copilot" && last.text) speakMessage(last.text, messages.length - 1); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages.length]);
-  function clearConversation() { examRef.current = newExamState(); reset(); setMessages([]); setQuestion(""); conversationId.current = null; savedCount.current = 0; }
+  function clearConversation() { cancelExplicitTurn(); examRef.current = newExamState(); reset(); setMessages([]); setQuestion(""); conversationId.current = null; savedCount.current = 0; }
   async function copyMessage(text: string, index: number) { await navigator.clipboard.writeText(text); setCopied(index); window.setTimeout(() => setCopied(null), 1500); }
 
   const wideViewport = useWide();
@@ -648,7 +687,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
         </div>
       )}
       {started && <h1 className="sr-only">{t("chat_page_title")}</h1>}
-      <div ref={scrollRef} aria-live="polite" aria-busy={isAnalyzing} className={started ? "flex-1 space-y-6 pb-6" : ""}>
+      <div ref={scrollRef} aria-live="polite" aria-busy={isAnalyzing || isExplicitBusy} className={started ? "flex-1 space-y-6 pb-6" : ""}>
         {messages.map((message, index) => {
           const response = message.response;
           return <div key={index} className={message.role === "user" ? "ms-auto w-fit max-w-[85%] rounded-3xl bg-[hsl(221_83%_44%)] px-4 py-2.5 text-sm leading-6 text-white [&_p]:text-white" : "group flex gap-3 text-sm leading-7"}>
@@ -672,7 +711,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
         })}
         {toolOpen && !workstation && <ChatToolPanel />}
         {streamingText && <div className="rounded-2xl bg-muted/60 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap">{streamingText}<span className="animate-pulse">▍</span></div>}
-        {(isAnalyzing || fileBusy) && !streamingText && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader variant="arc" size={16} label={null} className="shrink-0" />{t("copilot_working")}</div>}
+        {(isAnalyzing || fileBusy || isExplicitBusy) && !streamingText && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader variant="arc" size={16} label={null} className="shrink-0" />{t("copilot_working")}</div>}
         <div ref={endRef} className="scroll-mb-48" aria-hidden="true" />
       </div>
       {talk && <VoiceOrb accent={(() => { const last = [...messages].reverse().find((m) => m.role === "user"); return getAgent(last?.agent?.id ?? pickedAgent)?.color ?? null; })()} state={speakingIdx !== null ? "speaking" : isAnalyzing ? "thinking" : listening ? "listening" : (voiceError || speechNote || !SpeechCtor) ? "error" : "idle"} onClose={toggleTalk} onTapOrb={() => { if (speakingIdx !== null) { stopSpeaking(); setSpeakingIdx(null); } else toggleVoice(); }} onStopSpeech={() => { stopSpeaking(); setSpeakingIdx(null); }} speechLang={orbLang} onLang={changeVoiceLang} heard={heard} reply={(() => { const last = [...messages].reverse().find((m) => m.role === "copilot"); return last ? cleanForSpeech(last.text).slice(0, 280) : ""; })()} note={dotNeedsSignIn ? t("dot_signin_note") : speechNote === "no_voice" ? t("speak_no_voice") : speechNote === "unsupported" ? t("speak_unsupported") : voiceNote} code={voiceError ? voiceCode : null} trace={voiceError ? voiceTrace : undefined} />}
@@ -703,7 +742,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
           {canSpeak && SpeechCtor && <button type="button" onClick={toggleTalk} aria-pressed={talk} aria-label={t(talk ? "talk_stop" : "talk_start")} title={t(talk ? "talk_stop" : "talk_start")} className={`ms-auto sm:ms-0 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${talk ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}><Volume2 className="h-[18px] w-[18px]" strokeWidth={1.75} /></button>}
           {SpeechCtor && <button type="button" onClick={toggleVoice} aria-pressed={listening} aria-label={t(listening ? "voice_stop" : "voice_start")} title={t(listening ? "voice_stop" : "voice_start")} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${listening ? "animate-pulse bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{listening ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-[18px] w-[18px]" strokeWidth={1.75} />}</button>}
           <button type="button" onClick={() => setDotOpen(true)} aria-label={t("orb_open")} title={t("orb_open")} data-testid="chat-dot" className="chat-dot"><span className="orb-core orb-idle" aria-hidden="true"><i className="orb-blob b1" /><i className="orb-blob b2" /><i className="orb-blob b3" /></span></button>
-          <button type="submit" disabled={(!question.trim() && !pendingFile) || isAnalyzing || fileBusy} aria-label={t("copilot_send")} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-all duration-150 hover:brightness-110 active:scale-95 disabled:bg-muted-foreground/20 disabled:text-muted-foreground disabled:shadow-none">{isAnalyzing ? <Loader variant="arc" size={16} label={null} className="shrink-0" /> : <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.25} />}</button>
+          <button type="submit" disabled={(!question.trim() && !pendingFile) || isAnalyzing || fileBusy || isExplicitBusy} aria-label={t("copilot_send")} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-all duration-150 hover:brightness-110 active:scale-95 disabled:bg-muted-foreground/20 disabled:text-muted-foreground disabled:shadow-none">{isAnalyzing ? <Loader variant="arc" size={16} label={null} className="shrink-0" /> : <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.25} />}</button>
         </form>
         <p className="mt-3 truncate text-center text-[11px] text-muted-foreground" aria-live="polite">{speechNote === "no_voice" ? t("speak_no_voice") : speechNote === "unsupported" ? t("speak_unsupported") : voiceError ? voiceNote : listening ? t("voice_listening") : t("disclaimer_one_line")}</p>
         <p className="mt-1 truncate text-center text-[10px] leading-4 text-muted-foreground/80">{t("legal_line_credit")}</p>
