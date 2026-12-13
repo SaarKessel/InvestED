@@ -72,21 +72,30 @@ async function loadFeed(spec: RssFeedSpec) {
   }
 }
 
-export default async function handler(req: { method?: string }, res: Res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Cache-Control", "s-maxage=900, stale-while-revalidate=1800");
-  if (req.method && req.method !== "GET") { res.status(405).json({ available: false, error: "method_not_allowed" }); return; }
-  const cached = cache.get("rss");
-  if (cached) { res.status(200).json(cached); return; }
+let inFlight: Promise<RssNewsPayload> | null = null;
+
+async function loadAll(): Promise<RssNewsPayload> {
   const loaded = await Promise.all(RSS_FEEDS.map(loadFeed));
   const events = normalizeNewsFeed(loaded.flatMap((l) => l.items), []).slice(0, SERVED);
-  const payload: RssNewsPayload = {
+  return {
     available: events.length > 0,
     feedProvider: "public_rss",
     items: events.map((e) => ({ ...e, eventLabel: { he: eventTypeLabel(e.eventType, "he"), en: eventTypeLabel(e.eventType, "en") } })),
     feeds: loaded.map((l) => l.status),
     fetchedAt: new Date().toISOString(),
   };
-  cache.set("rss", payload);
+}
+
+export default async function handler(req: { method?: string }, res: Res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  if (req.method && req.method !== "GET") { res.setHeader("Cache-Control", "no-store"); res.status(405).json({ available: false, error: "method_not_allowed" }); return; }
+  const payload = cache.get("rss") ?? await (inFlight ??= loadAll()
+    .then((result) => {
+      // Only a digest with real items is cached; an outage retries on the next request.
+      if (result.available) cache.set("rss", result);
+      return result;
+    })
+    .finally(() => { inFlight = null; }));
+  res.setHeader("Cache-Control", payload.available ? "s-maxage=900, stale-while-revalidate=1800" : "no-store");
   res.status(200).json(payload);
 }
