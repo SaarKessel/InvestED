@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { learningPrompt } from "@/lib/learningPrompt";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { isCareerLaunchRequest } from "@/lib/career/chatRoute";
+import { OrbitArtwork } from "./OrbitArtwork";
 import { Check, Clipboard, Mic, Square, RotateCcw, Volume2, VolumeX, ArrowUp, Paperclip } from "lucide-react";
 import { useLanguage, LanguageOverride } from "@/context/languageContext";
 import { ChatAssetCards } from "./ChatAssetCards";
@@ -314,7 +315,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
       if (historyQueue.current.id === id) clearConversation();
     } catch { /* ignore */ }
   }
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [messages, isAnalyzing, streamingText]);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: "end", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); }, [messages, isAnalyzing, streamingText]);
 
   const exportable = () => messages.filter((m) => m.text).map((m) => ({ role: m.role, text: m.text }));
   function exportCsv() { downloadText("invested-chat.csv", "text/csv;charset=utf-8", toCsv(exportable(), language === "he" ? "he" : "en")); }
@@ -773,13 +774,17 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   return (
     <div data-workstation={workstation || undefined} dir="ltr" className={panelOpen ? "mx-auto grid w-full max-w-6xl items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]" : "contents"}>
     {panelOpen && <ChatSidePanel symbols={panelSymbols} onClose={() => setDismissedPanel(panelIndex)}>{visuals(messages[panelIndex])}</ChatSidePanel>}
-    <div dir={language === "he" ? "rtl" : "ltr"} className={`mx-auto flex w-full max-w-3xl flex-col ${started ? "min-h-[calc(100vh-9rem)]" : "min-h-[calc(100vh-14rem)]"}`}>
+    <div data-orbit-chat={toolOpen ? "tool" : started ? "active" : "idle"} dir={language === "he" ? "rtl" : "ltr"} className={`mx-auto flex w-full ${toolOpen ? "max-w-5xl" : "max-w-3xl"} flex-col ${started ? "min-h-[calc(100vh-9rem)]" : "min-h-[calc(100vh-14rem)]"}`}>
       {!started && (
-        <div className="mb-8 my-auto flex flex-col items-center text-center">
-          <img src="/logo-wordmark.png" alt="InvestED" width="1314" height="256" className="h-14 w-auto max-w-[78%] sm:h-24 sm:max-w-full" />
-          <h1 className={`mt-6 text-3xl font-semibold tracking-tight sm:text-5xl${user || authLoading ? "" : " fx-gradient-text"}`}>{t(user || authLoading ? "copilot_home_title" : "gate_welcome")}</h1>
-          {!user && !authLoading && <p className="mt-3 text-base text-muted-foreground sm:text-lg">{t("gate_tagline")}</p>}
-        </div>
+        <section className="orbit-hero">
+          <OrbitArtwork />
+          <div className="orbit-hero-copy">
+            <span className="orbit-kicker"><i aria-hidden="true" />{language === "he" ? "מעבדת ההשקעות" : "The investing lab"}</span>
+            <h1>{language === "he" ? "מה נחקור היום?" : "What will you explore?"}</h1>
+            <p>{language === "he" ? "שאלו על חברה, בדקו את המספרים ותרגלו השקעות בלי לסכן כסף אמיתי." : "Ask about a company, check the numbers, or practice investing without risking real money."}</p>
+          </div>
+          <span className="orbit-caption" aria-hidden="true">{language === "he" ? "תחנת מחקר" : "Research station"}</span>
+        </section>
       )}
       {user && <ChatSidebar open={historyOpen} onClose={() => setHistoryOpen(false)} onNew={clearConversation}
         conversations={conversations} onOpenConversation={(id) => void openConversation(id)} onDeleteConversation={(id) => void removeConversation(id)}
@@ -791,10 +796,10 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
         </div>
       )}
       {started && <h1 className="sr-only">{t("chat_page_title")}</h1>}
-      <div ref={scrollRef} aria-live="polite" aria-busy={isAnalyzing || isExplicitBusy} className={started ? "flex-1 space-y-6 pb-6" : ""}>
+      <div ref={scrollRef} data-orbit-thread aria-live="polite" aria-busy={isAnalyzing || isExplicitBusy} className={started ? "flex-1 space-y-6 pb-6" : ""}>
         {messages.map((message, index) => {
           const response = message.response;
-          return <div key={index} className={message.role === "user" ? "ms-auto w-fit max-w-[85%] rounded-3xl bg-[hsl(221_83%_44%)] px-4 py-2.5 text-sm leading-6 text-white [&_p]:text-white" : "group flex gap-3 text-sm leading-7"}>
+          return <div key={index} data-orbit-message={message.role} className={message.role === "user" ? "ms-auto w-fit max-w-[85%] rounded-3xl bg-[hsl(221_83%_44%)] px-4 py-2.5 text-sm leading-6 text-white [&_p]:text-white" : "group flex gap-3 text-sm leading-7"}>
             {message.role === "copilot" && <img src="/copilot-avatar-blue.png" alt="" width="36" height="36" className="mt-0.5 h-9 w-9 shrink-0 rounded-xl object-cover ring-1 ring-primary/30" />}
             <div className="min-w-0 flex-1">
             {message.role === "copilot" && message.response ? <ChatLinkedText text={message.text} onAsk={(q) => void send(q)} /> : <p dir={/[א-ת]/.test(message.text) ? "rtl" : "ltr"} className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.text}</p>}
@@ -822,7 +827,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
       {talk && <VoiceOrb accent={(() => { const last = [...messages].reverse().find((m) => m.role === "user"); return getAgent(last?.agent?.id ?? pickedAgent)?.color ?? null; })()} state={speakingIdx !== null ? "speaking" : isAnalyzing ? "thinking" : listening ? "listening" : (voiceError || speechNote || !SpeechCtor) ? "error" : "idle"} onClose={toggleTalk} onTapOrb={() => { if (speakingIdx !== null) { stopSpeaking(); setSpeakingIdx(null); } else toggleVoice(); }} onStopSpeech={() => { stopSpeaking(); setSpeakingIdx(null); }} speechLang={orbLang} onLang={changeVoiceLang} heard={heard} reply={(() => { const last = [...messages].reverse().find((m) => m.role === "copilot"); return last ? cleanForSpeech(last.text).slice(0, 280) : ""; })()} note={dotNeedsSignIn ? t("dot_signin_note") : speechNote === "no_voice" ? t("speak_no_voice") : speechNote === "unsupported" ? t("speak_unsupported") : voiceNote} code={voiceError ? voiceCode : null} trace={voiceError ? voiceTrace : undefined} />}
       {(user || guest) && dotOpen && <DotLive ctx={{ navigate, setLanguage: (l) => setLanguage(l), setTheme: (th) => setTheme(th), askCopilot: async (q) => (await askCopilot(q)).response.text }} onClose={() => setDotOpen(false)} onFallback={(reason) => { setDotOpen(false); setDotNeedsSignIn(reason === "sign_in_required"); if ((canSpeak || SpeechCtor) && !talkRef.current) toggleTalk(); }} />}
       {!user && !guest && !authLoading && <><ChatAuthGate /><GateShowcase /></>}
-      {(user || guest) && <div className={started ? "sticky bottom-0 bg-background/90 pb-3 pt-2 backdrop-blur" : ""}>
+      {(user || guest) && <div className={started && !toolOpen ? "orbit-dock sticky bottom-0 bg-background/90 pb-3 pt-2 backdrop-blur" : "orbit-dock"}>
         {guest && !user && (
           <p className="mb-2 text-center text-[11px] text-muted-foreground" data-testid="guest-banner">
             {t("auth_guest_active")}{" "}

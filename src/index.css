@@ -2,6 +2,7 @@
 
 @import "./styles/terminal.css";
 @import "./styles/futuristic.css";
+@import "./styles/orbit.css";
 
 @tailwind base;
 @tailwind components;

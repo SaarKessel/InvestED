@@ -9,8 +9,8 @@ import { ChatCompareChart } from "./ChatCompareChart";
 export function ChatSidePanel({ symbols, onClose, children }: { symbols: string[]; onClose: () => void; children: ReactNode }) {
   const { t, language } = useLanguage();
   return (
-    <aside dir={language === "he" ? "rtl" : "ltr"} aria-label={t("panel_title")} className="sticky top-16 flex max-h-[calc(100vh-5rem)] flex-col overflow-hidden rounded-2xl border border-primary/20 bg-card/70 shadow-[0_0_40px_-18px_hsl(var(--primary)/0.5)] backdrop-blur">
-      <div className="flex items-center justify-between border-b border-border/60 px-4 py-2.5">
+    <aside dir={language === "he" ? "rtl" : "ltr"} aria-label={t("panel_title")} className="orbit-side-panel sticky top-16 flex max-h-[calc(100vh-5rem)] flex-col overflow-hidden rounded-2xl border border-primary/20 bg-card/70 shadow-[0_0_40px_-18px_hsl(var(--primary)/0.5)] backdrop-blur">
+      <div className="orbit-panel-heading flex items-center justify-between border-b border-border/60 px-4 py-2.5">
         <span className="text-sm font-semibold">{t("panel_title")}</span>
         <button type="button" onClick={onClose} aria-label={t("tool_close")} className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><X className="h-4 w-4" aria-hidden="true" /></button>
       </div>
