@@ -35,7 +35,7 @@ export function moveOver(history: AssetResearch["history"], n: number): number |
 }
 
 /** The only facts the brief may use. Every line is computed from fetched data; missing inputs are listed, not filled. */
-export function buildBriefFacts(research: AssetResearch, headlines: BriefHeadline[], language: "he" | "en" = "en"): BriefFacts {
+export function buildBriefFacts(research: AssetResearch, headlines: BriefHeadline[], language: "he" | "en" = "en", options: { excludeNews?: boolean } = {}): BriefFacts {
   const lines: string[] = [];
   const he = language === "he";
   const unavailable: string[] = [he ? "נתונים פיננסיים בסיסיים (אין מקור אמין)" : "basic financials (no reliable provider)"];
@@ -60,9 +60,11 @@ export function buildBriefFacts(research: AssetResearch, headlines: BriefHeadlin
       lines.push(he ? `${label}: ${fmt(v.value as number)} (המחיר ${above ? "מעל" : "מתחת"} לממוצע).` : `${label} is ${fmt(v.value as number)} (price is ${above ? "above" : "below"} it).`);
     } else unavailable.push(label);
   }
-  const hl = headlines.slice(0, 5);
-  if (hl.length === 0) unavailable.push(he ? "חדשות (אין כותרת עדכנית על הסימול)" : "news (no recent headline names this symbol)");
-  hl.forEach((h) => lines.push(he ? `כותרת (${h.publishedAt.slice(0, 10)}): ${h.title}` : `Headline (${h.publishedAt.slice(0, 10)}): ${h.title}`));
+  if (!options.excludeNews) {
+    const hl = headlines.slice(0, 5);
+    if (hl.length === 0) unavailable.push(he ? "חדשות (אין כותרת עדכנית על הסימול)" : "news (no recent headline names this symbol)");
+    hl.forEach((h) => lines.push(he ? `כותרת (${h.publishedAt.slice(0, 10)}): ${h.title}` : `Headline (${h.publishedAt.slice(0, 10)}): ${h.title}`));
+  }
   return { symbol: research.symbol, name: research.name, lines, unavailable };
 }
 
