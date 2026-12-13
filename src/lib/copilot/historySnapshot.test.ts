@@ -32,3 +32,17 @@ it('does not turn unanswered requests or older ordinary text into a snapshot', (
   expect(historySnapshot({role:'copilot',text:'Not available',quote:null})).toEqual({role:'copilot',text:'Not available'});
   expect(historySnapshot({role:'user',text:'AAPL?',quote})).toEqual({role:'user',text:'AAPL?'});
 });
+
+it('keeps growth assumptions and figures, not an implied actual return', () => {
+  const calc = {principal:10000,monthly:100,years:10,returnPct:5,currency:'USD',finalBalance:30000,contributed:22000,growth:8000,real:26000,target:40000,reachesTarget:false};
+  const {text}=historySnapshot({role:'copilot',text:'Here is the projection',calc});
+  for(const s of ['30,000','22,000','26,000','5%','not a forecast','not met in this projection'])expect(text).toContain(s);
+});
+it('keeps the FX reference rate, converted amount and original date', () => {
+  const {text}=historySnapshot({role:'copilot',text:'הנה ההמרה:',fx:{amount:100,from:'USD',to:'ILS',rate:3.7,date:'2026-12-11',result:370}});
+  for(const s of ['100 USD = 370 ILS','1 USD = 3.7 ILS','2026-12-11','לא שער בזמן אמת'])expect(text).toContain(s);
+});
+it('keeps each macro value tied to its year, unit and source', () => {
+  const {text}=historySnapshot({role:'copilot',text:'Here is the statistic:',wb:{indicator:'inflation',country:'ISR',countryName:{en:'Israel',he:'ישראל'},points:[{year:'2024',value:3.4},{year:'2025',value:2.7}],lastUpdated:'2026-11-01'}});
+  for(const s of ['Israel','2024: 3.4%','2025: 2.7%','World Bank, CC BY 4.0','2026-11-01'])expect(text).toContain(s);
+});

@@ -3,9 +3,14 @@ import type { DividendResult } from './dividendDesk';
 import { headlineBrief } from './headlineBrief';
 import { fmt, type MathDeskResult } from './mathDesk';
 import { safeSlice } from './safeSlice';
+import type { CalcDeskResult } from './calcDesk';
+import type { FxResult } from './fxDesk';
+import { formatWbValue, wbLabel, type WbResult } from './worldBankDesk';
+import { formatCurrencyCapped } from '../format';
 
 interface HistoryAnswer {
   role: 'user' | 'copilot'; text: string; math?: MathDeskResult;
+  calc?: CalcDeskResult | null; fx?: FxResult | null; wb?: WbResult | null;
   quote?: QuoteResult | null; dividends?: DividendResult | null; companynews?: CompanyNewsResult | null;
 }
 const MAX = 7_600; // Headroom below the existing 8,000-character DB constraint.
@@ -21,13 +26,34 @@ const safeSourceUrl = (s: string) => {
 
 /** A flat, dated record, not a live card. Preserve facts without changes to the history schema. */
 export function historySnapshot(message: HistoryAnswer) {
-  const {role, text, math, quote, dividends: d, companynews: news} = message;
+  const {role, text, math, quote, dividends: d, companynews: news, calc, fx, wb} = message;
   if (role !== 'copilot') return { role, text };
   if (math?.ok && typeof math.value === 'number') return { role, text: `${text}\n${isolate(`${math.expression} = ${fmt(math.value)}`)}` };
-  if (!quote && !d && !news) return { role, text };
+  if (!quote && !d && !news && !calc && !fx && !wb) return { role, text };
   const he = /[א-ת]/.test(text);
   const t = (en: string, hebrew: string) => he ? hebrew : en;
   const chunks: string[] = [safeSlice(text, 900), t('Saved snapshot, not refreshed.', 'תמונת מצב שמורה, ללא רענון.')];
+  if (calc) {
+    const lang = he ? 'he' : 'en';
+    const money = (amount: number) => isolate(formatCurrencyCapped(amount, calc.currency, lang));
+    chunks.push(`${t('Starting amount', 'סכום התחלתי')}: ${money(calc.principal)} · ${t('Monthly deposit', 'הפקדה חודשית')}: ${money(calc.monthly)} · ${t('Years', 'שנים')}: ${isolate(fmt(calc.years))}`);
+    chunks.push(`${t('Projected ending balance', 'יתרה סופית משוערת')}: ${money(calc.finalBalance)}`);
+    chunks.push(`${t('Total contributed', 'סך ההפקדות')}: ${money(calc.contributed)} · ${t('Growth', 'צמיחה')}: ${money(calc.growth)} · ${t('After inflation', 'אחרי אינפלציה')}: ${money(calc.real)}`);
+    chunks.push(`${t('Assumed annual return, not a forecast', 'תשואה שנתית שהונחה בחישוב, לא תחזית')}: ${isolate(`${fmt(calc.returnPct)}%`)}.`);
+    if (calc.target !== null) chunks.push(`${t('Target', 'יעד')}: ${money(calc.target)} · ${calc.reachesTarget ? t('met in this projection', 'הושג בתרחיש הזה') : t('not met in this projection', 'לא הושג בתרחיש הזה')}.`);
+    if (calc.warning) chunks.push(calc.warning[lang]);
+  }
+  if (fx) {
+    chunks.push(isolate(`${fmt(fx.amount)} ${fx.from} = ${fmt(Number(fx.result.toFixed(4)))} ${fx.to}`));
+    chunks.push(isolate(`1 ${fx.from} = ${fmt(fx.rate)} ${fx.to}`));
+    chunks.push(`${t('ECB reference rate via Frankfurter, not a live quote', 'שער ייחוס של הבנק המרכזי האירופי דרך Frankfurter, לא שער בזמן אמת')}: ${isolate(fx.date)}.`);
+  }
+  if (wb) {
+    const lang = he ? 'he' : 'en';
+    chunks.push(`${wb.countryName[lang]} · ${wbLabel(wb.indicator)[lang]}`);
+    for (const p of wb.points.slice(-6)) chunks.push(isolate(`${plain(p.year, 16)}: ${formatWbValue(wb.indicator, p.value)}`));
+    chunks.push(`${t('Source: World Bank, CC BY 4.0. Annual data, not a current estimate.', 'מקור: הבנק העולמי, CC BY 4.0. נתונים שנתיים, לא אומדן עדכני.')}${wb.lastUpdated ? ` ${t('Dataset updated', 'המאגר עודכן')}: ${isolate(plain(wb.lastUpdated, 32))}.` : ''}`);
+  }
   if (quote) {
     const change = quote.changePercent === null ? '' : ` · ${isolate(`${fmt(quote.changePercent)}%`)}`;
     chunks.push(`${isolate(plain(quote.symbol, 24))} · ${plain(quote.name, 160)}: ${value(quote.price, quote.currency)}${change}`);
