@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Search, RefreshCw, GitCompareArrows, Bot, Database } from "lucide-react";
 import { useLanguage } from "@/context/languageContext";
@@ -23,16 +23,53 @@ export function AssetResearchView() {
   const { language, t } = useLanguage(); const { askCopilot } = useAnalysis();
   const initialSymbol = (useLocation().state as { symbol?: string } | null)?.symbol;
   const [query, setQuery] = useState(initialSymbol ?? "NVDA"); const [research, setResearch] = useState<AssetResearch | null>(null);
-  const [loading, setLoading] = useState(false); const [error, setError] = useState(""); const [aiText, setAiText] = useState("");
-  async function load(event?: React.FormEvent) { event?.preventDefault(); setLoading(true); setError(""); setAiText(""); try { const result = await researchAsset(query, { fetchAsset: fetchMarketAssetBySymbol }); if (!result) throw new Error("not-found"); setResearch(result); } catch { setResearch(null); setError(t("research_error")); } finally { setLoading(false); } }
-  async function ask() { if (!research) return; const turn = await askCopilot(`Analyze ${research.symbol}`); setAiText(turn.response.text); }
+  const [loading, setLoading] = useState(false); const [error, setError] = useState(false);
+  const [ai, setAi] = useState<{ status: "idle" | "loading" | "ready" | "error"; text?: string }>({ status: "idle" });
+  const revision = useRef(0);
+  const pendingAsk = useRef<number | null>(null);
+  useEffect(() => () => { revision.current += 1; }, []);
+
+  async function load(event?: React.FormEvent) {
+    event?.preventDefault();
+    const requested = query.trim();
+    if (!requested) return;
+    const id = ++revision.current;
+    setLoading(true); setError(false); setResearch(null); setAi({ status: "idle" });
+    try {
+      const result = await researchAsset(requested, { fetchAsset: fetchMarketAssetBySymbol });
+      if (id !== revision.current) return;
+      if (!result) setError(true);
+      else setResearch(result);
+    } catch {
+      if (id === revision.current) setError(true);
+    } finally {
+      if (id === revision.current) setLoading(false);
+    }
+  }
+
+  async function ask() {
+    if (!research || loading || pendingAsk.current === revision.current) return;
+    const id = revision.current;
+    pendingAsk.current = id;
+    setAi({ status: "loading" });
+    try {
+      const prompt = language === "he" ? `ניתוח של ${research.symbol}` : `Analyze ${research.symbol}`;
+      const turn = await askCopilot(prompt);
+      const text = turn.response.text.trim();
+      if (id === revision.current) setAi(text ? { status: "ready", text } : { status: "error" });
+    } catch {
+      if (id === revision.current) setAi({ status: "error" });
+    } finally {
+      if (pendingAsk.current === id) pendingAsk.current = null;
+    }
+  }
   return <div className="space-y-6">
     <form onSubmit={load} className="flex flex-col gap-3 sm:flex-row" role="search">
       <label className="sr-only" htmlFor="asset-search">{t("research_search")}</label>
       <input id="asset-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("research_search_placeholder")} className="min-h-11 flex-1 rounded-xl border border-border bg-background px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
       <button disabled={loading || !query.trim()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 font-bold text-primary-foreground disabled:opacity-50"><Search className="h-4 w-4" />{loading ? t("research_loading") : t("research_analyze")}</button>
     </form>
-    {error && <div role="alert" className="flex items-center justify-between rounded-xl border border-destructive/30 bg-destructive/10 p-4"><span>{error}</span><button onClick={() => load()} className="inline-flex items-center gap-2 underline"><RefreshCw className="h-4 w-4" />{t("research_retry")}</button></div>}
+    {error && <div role="alert" className="flex items-center justify-between rounded-xl border border-destructive/30 bg-destructive/10 p-4"><span>{t("research_error")}</span><button onClick={() => load()} className="inline-flex items-center gap-2 underline"><RefreshCw className="h-4 w-4" />{t("research_retry")}</button></div>}
     {!research && !error && !loading && <div className="rounded-2xl border border-dashed border-border p-10 text-center text-muted-foreground">{t("research_empty")}</div>}
     {research && <>
       <section className="rounded-2xl border border-border bg-card p-5 shadow-sm" aria-labelledby="asset-title">
@@ -47,7 +84,7 @@ export function AssetResearchView() {
       <ScenarioBriefSection key={research.symbol} research={research} />
       <PersonaLensSection key={`lens-${research.symbol}`} research={research} />
       <InvestmentDebateSection key={`debate-${research.symbol}`} research={research} />
-      <section className="rounded-2xl border border-primary/20 bg-primary/5 p-5"><h3 className="flex items-center gap-2 font-bold"><Bot className="h-5 w-5" />{t("research_ai")}</h3><p className="mt-2 text-sm text-muted-foreground">{t("research_ai_boundary")}</p><div className="mt-4 flex flex-wrap gap-3"><button onClick={ask} className="rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground">{t("research_ask")}</button><button onClick={() => setQuery(`${research.symbol} vs `)} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 font-bold"><GitCompareArrows className="h-4 w-4" />{t("research_compare")}</button></div>{aiText && <p className="mt-4 rounded-xl bg-background p-4 text-sm leading-7" aria-live="polite">{aiText}</p>}</section>
+      <section className="rounded-2xl border border-primary/20 bg-primary/5 p-5"><h3 className="flex items-center gap-2 font-bold"><Bot className="h-5 w-5" />{t("research_ai")}</h3><p className="mt-2 text-sm text-muted-foreground">{t("research_ai_boundary")}</p><div className="mt-4 flex flex-wrap gap-3"><button type="button" onClick={ask} disabled={ai.status === "loading"} className="rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground disabled:opacity-50">{t("research_ask")}</button><button onClick={() => setQuery(`${research.symbol} vs `)} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 font-bold"><GitCompareArrows className="h-4 w-4" />{t("research_compare")}</button></div><div role="status" data-testid="research-copilot-status">{ai.status === "loading" && <p className="mt-4 text-sm text-muted-foreground">{t("research_ai_loading")}</p>}{ai.status === "error" && <p className="mt-4 text-sm text-muted-foreground">{t("research_ai_error")}</p>}{ai.status === "ready" && <p className="mt-4 rounded-xl bg-background p-4 text-sm leading-7" dir={language === "he" ? "rtl" : "ltr"}>{ai.text}</p>}</div></section>
     </>}
   </div>;
 }

@@ -1053,6 +1053,8 @@
   "research_brief_ai_off": "הערכת ה-AI אינה זמינה כרגע. הנתונים שהיא הייתה מסתמכת עליהם מפורטים למטה.",
   "research_ai": "הסבר AI לימודי",
   "research_ai_boundary": "ה-Copilot מסביר רק תוצאות מחקר מאומתות. הוא אינו מוסיף עובדות או ממליץ על פעולה.",
+  "research_ai_loading": "ה-Copilot מכין את ההסבר…",
+  "research_ai_error": "ה-Copilot לא הצליח להכין הסבר. נסו לשאול שוב.",
   "research_ask": "שאל את ה-Copilot",
   "research_compare": "השווה נכס נוסף",
   "hub_nav_label": "אזורי הדשבורד",
