@@ -37,7 +37,7 @@ export function buildDebateSystemPrompt(language: "he" | "en"): string {
     "Return: bull (up to 3 arguments for the optimistic side), bear (up to 3 arguments for the cautious side), risk (one sentence on the main risk), changeMyMind (up to 3 things that would change the picture).",
     "Every bull and bear argument is one plain sentence of at most 25 words and cites at least one number exactly as written in the facts.",
     "Use no number that is not in the facts. Do not invent thresholds, targets, percentages, probabilities or dates.",
-    "changeMyMind items are conditions such as 'if the price falls below its SMA50' or 'if new headlines change the story', phrased without new numbers.",
+    "changeMyMind items are conditions such as 'if the price falls below its SMA50' or 'if more price history becomes available', phrased without new numbers.",
     "Never give a verdict. Never say buy, sell, hold, recommend, target, undervalued, overvalued, or that the price will rise or fall.",
     "Data listed as unavailable must be called unavailable, never guessed.",
     `Write in ${language === "he" ? "Hebrew" : "English"}.`,
