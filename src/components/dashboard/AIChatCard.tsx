@@ -14,6 +14,7 @@ import type { OrbLang } from "./VoiceOrb";
 import { useAuth } from "@/context/useAuth";
 import { deleteConversation, listConversations, loadMessages, type ChatConversation } from "@/lib/copilot/chatHistory";
 import { ChatHistoryQueue } from "@/lib/copilot/chatHistoryQueue";
+import { historySnapshot } from "@/lib/copilot/historySnapshot";
 import { ChatSiteLaunch } from "./ChatSiteLaunch";
 import { isOfficialNewsQuestion, formatRssNews } from "@/lib/news/newsAsk";
 import type { RssNewsResult } from "@/lib/news/rssClient";
@@ -84,7 +85,7 @@ import type { CopyFundResult } from "@/lib/copilot/copyFundDesk";
 import { type DividendResult } from "@/lib/copilot/dividendDesk";
 import { type FilingsResult } from "@/lib/copilot/filingsDesk";
 import { type FxResult } from "@/lib/copilot/fxDesk";
-import { fmt, type MathDeskResult } from "@/lib/copilot/mathDesk";
+import { type MathDeskResult } from "@/lib/copilot/mathDesk";
 import { ChatLearnPath } from "./ChatLearnPath";
 import { ChatKnowledge, FeedbackButtons } from "./ChatKnowledge";
 import { searchKnowledge, recordGap } from "@/lib/knowledge/knowledgeClient";
@@ -265,10 +266,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
     const pending = messages.slice(savedCount.current);
     const epoch = ownerEpoch.current;
     savedCount.current = messages.length;
-    void historyQueue.current.append(pending.map(({ role, text, math }) => ({
-      role,
-      text: math?.ok && typeof math.value === "number" ? `${text}\n\u2066${math.expression} = ${fmt(math.value)}\u2069` : text,
-    })), () => epoch === ownerEpoch.current).catch(() => { /* History is best-effort. */ });
+    void historyQueue.current.append(pending.map(historySnapshot), () => epoch === ownerEpoch.current).catch(() => { /* History is best-effort. */ });
   }, [messages, ownerId]);
   const modes: SidebarMode[] = [
     { id: "learn", label: t("mode_learn"), prompt: t("mode_learn_prompt") },
