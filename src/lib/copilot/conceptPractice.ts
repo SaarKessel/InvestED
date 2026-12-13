@@ -1,4 +1,4 @@
-import { findConceptsInText } from "@/lib/knowledge/concepts/registry";
+import { findConceptsInText, relatedConcepts } from "@/lib/knowledge/concepts/registry";
 import { isNegatedAsk } from "./negatedAsk";
 type Bi = { en: string; he: string };
 const b = (en: string, he: string): Bi => ({ en, he });
@@ -19,11 +19,33 @@ const EXERCISES = {
     options: [b("A diversified portfolio cannot lose", "תיק מפוזר לא יכול להפסיד"), b("Diversification can reduce exposure to one holding but cannot prevent losses", "פיזור יכול לצמצם תלות בנכס בודד, אבל לא למנוע הפסדים"), b("Diversification guarantees a higher return", "פיזור מבטיח תשואה גבוהה יותר")], correct: 1,
     explanation: b("Diversification spreads exposure. It does not remove market-wide risk or guarantee a return.", "פיזור מחלק את החשיפה בין נכסים. הוא לא מבטל סיכון כלל־שוקי ולא מבטיח תשואה."),
   },
+  "rule-of-72": {
+    prompt: b("A fictional balance grows 6% per year. Using the Rule of 72, about how many years does it take to double?", "יתרה דמיונית צומחת ב־6% בשנה. לפי כלל ה־72, בעוד כמה שנים בערך היא תכפיל את עצמה?"),
+    options: [b("About 6 years", "בערך 6 שנים"), b("About 12 years", "בערך 12 שנים"), b("About 72 years", "בערך 72 שנים")], correct: 1,
+    explanation: b("72 divided by 6 is 12. The rule is a quick estimate, not an exact calculation.", "מחלקים 72 ב־6 ומקבלים 12. זה כלל אצבע להערכה מהירה, לא חישוב מדויק."),
+  },
+  "dollar-cost-averaging": {
+    prompt: b("A fictional saver buys 10 units at a price of 10, then 10 more units at a price of 5. What is the average cost per unit?", "חוסך דמיוני קונה 10 יחידות במחיר 10, ואחר כך עוד 10 יחידות במחיר 5. מה העלות הממוצעת ליחידה?"),
+    options: [b("7.5", "7.5"), b("10", "10"), b("15", "15")], correct: 0,
+    explanation: b("The saver spent 100 + 50 = 150 for 20 units, so the average cost is 150 / 20 = 7.5. Buying a fixed amount at different prices can lower the average cost when prices fall.", "החוסך שילם 100 ועוד 50, סך הכול 150, על 20 יחידות. העלות הממוצעת היא 150 חלקי 20, כלומר 7.5. קנייה בסכום קבוע במחירים משתנים יכולה להוריד את העלות הממוצעת כשהמחירים יורדים."),
+  },
+  "expense-ratio": {
+    prompt: b("Two fictional funds hold the same assets. Fund A charges 0.2% per year and Fund B charges 2% per year. Over many years, what is the main effect?", "שני קרנות דמיוניות מחזיקות אותם נכסים. קרן א׳ גובה 0.2% בשנה וקרן ב׳ גובה 2% בשנה. מה ההשפעה העיקרית לאורך שנים?"),
+    options: [b("No difference, fees do not matter", "אין הבדל, דמי ניהול לא משנים"), b("Fund B keeps less of its return because the higher fee is charged every year", "בקרן ב׳ נשאר פחות מהתשואה כי העמלה הגבוהה נגבית מחדש בכל שנה"), b("Fund B must perform better, so it is safer", "קרן ב׳ חייבת להשיג תשואה טובה יותר, לכן היא בטוחה יותר")], correct: 1,
+    explanation: b("Fees are charged every year, so a higher expense ratio compounds against the saver. Same assets minus higher fees means less money left.", "דמי הניהול נגבים בכל שנה, ולכן עמלה גבוהה יותר פוגעת בחיסכון באופן מצטבר. אותם נכסים פחות עמלה גבוהה יותר משאירים פחות כסף."),
+  },
 } satisfies Record<string, Practice>;
+export type PracticeId = keyof typeof EXERCISES;
+export function practiceForConcept(id: string) {
+  return Object.prototype.hasOwnProperty.call(EXERCISES, id) ? { id: id as PracticeId, ...EXERCISES[id as PracticeId] } : null;
+}
+/** Next exercise in the concept graph after a correct answer: a neighbour that also has one, skipping concepts already practiced. */
+export function nextPractice(id: string, done: readonly string[] = []) {
+  return relatedConcepts(id, 8).map((c) => c.id).find((next) => next !== id && !done.includes(next) && Object.prototype.hasOwnProperty.call(EXERCISES, next)) ?? null;
+}
 export function practiceForQuestion(question: string) {
   if (!/^(?:(?:what (?:is|does)|explain|define)\s|(?:מה זה|מהי|מהו|הסבר|הסבירי|תסבירי)\s)/i.test(question.trim()) || isNegatedAsk(question)) return null;
   const concepts = findConceptsInText(question, 2);
   if (concepts.length !== 1 || !Object.prototype.hasOwnProperty.call(EXERCISES, concepts[0].id)) return null;
-  const id = concepts[0].id as keyof typeof EXERCISES;
-  return { id, ...EXERCISES[id] };
+  return practiceForConcept(concepts[0].id);
 }
