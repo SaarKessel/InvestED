@@ -31,7 +31,7 @@ import {
   MarketDataError,
   SymbolNotFoundError,
 } from "../src/lib/market/errors.js";
-import { createMarketDataService, type CachedQuote } from "../src/lib/market/marketDataService.js";
+import { createMarketDataService, createMarketInFlight, type CachedQuote } from "../src/lib/market/marketDataService.js";
 import { createAlphaVantageProvider } from "../src/lib/market/providers/alphaVantage.js";
 import { createYahooFinanceProvider } from "../src/lib/market/providers/yahooFinance.js";
 import { isHistoryRange } from "../src/lib/market/providers/types.js";
@@ -55,6 +55,8 @@ const yahooHistoryCache=createTtlCache<CandleDatum[]>({ttlMs:HISTORY_CACHE_TTL_M
 const yahooUnavailableCache=createTtlCache<UnavailableAsset>({ttlMs:15*60*1000});
 let yahooCooldownUntil=0;
 const yahooInFlight=new Map<string,Promise<MarketAsset|UnavailableAsset>>();
+const autoPending = createMarketInFlight();
+const yahooPending = createMarketInFlight();
 const providerHealth = createProviderHealth();
 const MAX_SYMBOLS = 8;
 const SYMBOL_PATTERN = /^[A-Z0-9.\-^=]{1,10}$/;
@@ -87,6 +89,7 @@ function buildService(yahooOnly=false) {
 
   return createMarketDataService({
     router: createProviderRouter(providers, { health: providerHealth }),
+    inFlight: yahooOnly ? yahooPending : autoPending,
     quoteCache:yahooOnly?yahooQuoteCache:quoteCache,
     historyCache:yahooOnly?yahooHistoryCache:historyCache,
   });

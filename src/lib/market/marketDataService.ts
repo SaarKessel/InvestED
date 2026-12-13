@@ -32,6 +32,10 @@ export interface CachedQuote {
   fetchedAt: number;
 }
 
+export function createMarketInFlight() {
+  return { quotes: new Map<string, Promise<CachedQuote>>(), history: new Map<string, Promise<CandleDatum[]>>() };
+}
+
 export interface MarketDataServiceConfig {
   router: ProviderRouter;
   /** Short-TTL quote cache. */
@@ -39,6 +43,8 @@ export interface MarketDataServiceConfig {
   /** Long-TTL history cache. */
   historyCache: TtlCache<CandleDatum[]>;
   now?: () => number;
+  /** Shared only by callers in the same provider lane. Stores pending work, not responses. */
+  inFlight?: ReturnType<typeof createMarketInFlight>;
 }
 
 export interface MarketDataService {
@@ -47,6 +53,18 @@ export interface MarketDataService {
 
 export function createMarketDataService(config: MarketDataServiceConfig): MarketDataService {
   const now = config.now ?? (() => Date.now());
+  const inFlight = config.inFlight ?? createMarketInFlight();
+
+  async function cachedLoad<T>(key: string, cache: TtlCache<T>, pending: Map<string, Promise<T>>, load: () => Promise<T>): Promise<T> {
+    const value = cache.get(key);
+    if (value !== null) return value;
+    const existing = pending.get(key);
+    if (existing) return existing;
+    const work = load().then(value => { cache.set(key, value); return value; });
+    pending.set(key, work);
+    try { return await work; }
+    finally { pending.delete(key); }
+  }
 
   return {
     async getAsset(symbolInput, options = {}) {
@@ -57,24 +75,12 @@ export function createMarketDataService(config: MarketDataServiceConfig): Market
       const symbol = resolution.symbol;
       const range = options.range ?? "3mo";
 
-      let cached = config.quoteCache.get(symbol);
-      if (!cached) {
-        const routed = await config.router.getQuote(symbol);
-        cached = { quote: routed.value, fetchedAt: now() };
-        config.quoteCache.set(symbol, cached);
-      }
-
-      let history: CandleDatum[] = [];
-      if (options.includeHistory !== false) {
-        const historyKey = `${symbol}:${range}`;
-        const cachedHistory = config.historyCache.get(historyKey);
-        if (cachedHistory) history = cachedHistory;
-        else {
-          const routed = await config.router.getHistory(symbol, range);
-          history = routed.value;
-          config.historyCache.set(historyKey, history);
-        }
-      }
+      const cached = await cachedLoad(symbol, config.quoteCache, inFlight.quotes, async () => ({
+        quote: (await config.router.getQuote(symbol)).value,
+        fetchedAt: now(),
+      }));
+      const history = options.includeHistory === false ? [] : await cachedLoad(`${symbol}:${range}`, config.historyCache, inFlight.history,
+        async () => (await config.router.getHistory(symbol, range)).value);
 
       const known = findKnownAsset(symbol);
       const quote = cached.quote;
