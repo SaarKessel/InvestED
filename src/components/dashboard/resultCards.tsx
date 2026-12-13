@@ -21,6 +21,8 @@ import { ChatMathCard } from "./ChatMathCard";
 import { ChatLedgerCard } from "./ChatLedgerCard";
 import { ChatOosCard } from "./ChatOosCard";
 import { ChatCopyFundCard } from "./ChatCopyFundCard";
+import { ChatQuoteCard } from "./ChatQuoteCard";
+import { ChatCompanyNewsCard } from "./ChatCompanyNewsCard";
 
 type Props<K> = { data: NonNullable<K> };
 
@@ -41,6 +43,8 @@ export interface ResultCardHost {
   ledger?: React.ComponentProps<typeof ChatLedgerCard>["data"] | null;
   oos?: React.ComponentProps<typeof ChatOosCard>["data"] | null;
   copyfund?: React.ComponentProps<typeof ChatCopyFundCard>["data"] | null;
+  quote?: React.ComponentProps<typeof ChatQuoteCard>["data"] | null;
+  companynews?: React.ComponentProps<typeof ChatCompanyNewsCard>["data"] | null;
 }
 
 
@@ -64,6 +68,8 @@ const RESULT_CARDS: Record<ResultKey, Renderer> = {
   ledger: ((data: Props<ResultCardHost["ledger"]>["data"]) => <ChatLedgerCard data={data} />) as unknown as Renderer,
   oos: ((data: Props<ResultCardHost["oos"]>["data"]) => <ChatOosCard data={data} />) as unknown as Renderer,
   copyfund: ((data: Props<ResultCardHost["copyfund"]>["data"]) => <ChatCopyFundCard data={data} />) as unknown as Renderer,
+  quote: ((data: Props<ResultCardHost["quote"]>["data"]) => <ChatQuoteCard data={data} />) as unknown as Renderer,
+  companynews: ((data: Props<ResultCardHost["companynews"]>["data"]) => <ChatCompanyNewsCard data={data} />) as unknown as Renderer,
 };
 
 

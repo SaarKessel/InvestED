@@ -117,11 +117,19 @@ async function fetchYahooNews(): Promise<RawNewsItem[]> {
   return merged;
 }
 
-export default async function handler(_req: NewsRequest, res: NewsResponse) {
+export default async function handler(req: NewsRequest, res: NewsResponse) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Cache-Control", "s-maxage=900, stale-while-revalidate=1800");
 
-  const cached = cache.get("news");
+  const symbolRaw = req.query?.symbol;
+  const symbolParam = Array.isArray(symbolRaw) ? symbolRaw[0] : symbolRaw;
+  const symbol = typeof symbolParam === "string" && /^[A-Z0-9.\-^=]{1,10}$/i.test(symbolParam) ? symbolParam.toUpperCase() : null;
+  if (symbolParam !== undefined && !symbol) {
+    res.status(400).json({ error: "invalid symbol" });
+    return;
+  }
+  const cacheKey = symbol ? `news:${symbol}` : "news";
+  const cached = cache.get(cacheKey);
   if (cached) {
     res.status(200).json(cached);
     return;
@@ -129,9 +137,10 @@ export default async function handler(_req: NewsRequest, res: NewsResponse) {
 
   let payload: NewsPayload;
   try {
-    const raw = await fetchYahooNews();
+    const raw = symbol ? await fetchYahooNewsQuery(symbol) : await fetchYahooNews();
     const knownSymbols = listKnownAssets().map((asset) => asset.symbol);
-    const events = normalizeNewsFeed(raw, knownSymbols).slice(0, SERVED_COUNT);
+    const all = normalizeNewsFeed(raw, knownSymbols);
+    const events = (symbol ? all.filter((event) => event.symbols.includes(symbol)) : all).slice(0, symbol ? 8 : SERVED_COUNT);
     payload = {
       available: events.length > 0,
       feedProvider: "yahoo_finance_search",
@@ -149,6 +158,6 @@ export default async function handler(_req: NewsRequest, res: NewsResponse) {
     payload = { available: false, feedProvider: "yahoo_finance_search", cacheTtlSeconds: CACHE_TTL_MS / 1000, staleWhileRevalidateSeconds: 1800, items: [], fetchedAt: new Date().toISOString() };
   }
 
-  cache.set("news", payload);
+  cache.set(cacheKey, payload);
   res.status(200).json(payload);
 }

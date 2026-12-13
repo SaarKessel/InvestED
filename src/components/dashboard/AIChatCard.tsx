@@ -34,6 +34,8 @@ import { formatRisk, knownTickers, parseRiskRequest, tickersIn, BENCHMARK, type 
 import { runPlan, shouldOrchestrate, TASK_TIMEOUT_MS } from "@/lib/copilot/orchestrate";
 import { planQuestion, type Plan } from "@/lib/copilot/planner";
 import { calculateWithPrior, isArithmeticReference, verifiedScalar } from "@/lib/copilot/resultChaining";
+import { companyNewsProvenance, loadCompanyNews, loadQuote, quoteProvenance, type CompanyNewsResult, type QuoteResult } from "@/lib/copilot/companyDesk";
+import { symbolFromText } from "@/lib/copilot/dividendDesk";
 import { clarificationText, planExplicitRequest } from "@/lib/copilot/engineRelease";
 import { isUnknownAnswer, notKnownText } from "@/lib/copilot/groundedAnswer";
 import { retrieve, type Passage } from "@/lib/search/retrieve";
@@ -98,7 +100,7 @@ import { Loader } from "@/components/ui/easyui/Loader";
 
 /** Minimum BM25 score for a retrieved passage to be shown; weaker matches are noise. */
 const MIN_RETRIEVE_SCORE = 3;
-interface Message { ledger?: LedgerResult | null; dividends?: DividendResult | null; copyfund?: CopyFundResult | null; oos?: OosDeskResult | null; retrieved?: Passage[]; prov?: Provenance; agent?: { id: string | null; switchTo?: string }; deep?: { steps: number; reworded: boolean }; trace?: TraceStep[]; role: "user" | "copilot"; fileNote?: string; fromFile?: boolean; text: string; response?: CopilotResponse; careerLaunch?: boolean; siteCaps?: SiteCapability[]; desk?: DataDeskResult; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxResult | null; fxFailed?: boolean; symbol?: SymbolInfo; wb?: WbResult | null; filings?: FilingsResult | null; etf?: EtfResult | null; macro?: MacroResult | null; scenario?: ScenarioPart[]; marketsim?: MarketEventResult; learnPath?: boolean; question?: string; knowledge?: KnowledgeItem[]; }
+interface Message { ledger?: LedgerResult | null; dividends?: DividendResult | null; copyfund?: CopyFundResult | null; oos?: OosDeskResult | null; retrieved?: Passage[]; prov?: Provenance; agent?: { id: string | null; switchTo?: string }; deep?: { steps: number; reworded: boolean }; trace?: TraceStep[]; role: "user" | "copilot"; fileNote?: string; fromFile?: boolean; text: string; response?: CopilotResponse; careerLaunch?: boolean; siteCaps?: SiteCapability[]; desk?: DataDeskResult; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxResult | null; fxFailed?: boolean; symbol?: SymbolInfo; wb?: WbResult | null; filings?: FilingsResult | null; etf?: EtfResult | null; macro?: MacroResult | null; scenario?: ScenarioPart[]; marketsim?: MarketEventResult; quote?: QuoteResult | null; companynews?: CompanyNewsResult | null; learnPath?: boolean; question?: string; knowledge?: KnowledgeItem[]; }
 
 export function AIChatCard({ workstation = false }: { workstation?: boolean } = {}) {
   const { t, language, setLanguage } = useLanguage();
@@ -134,11 +136,13 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   const explicitBusy = useRef(false);
   const explicitTurn = useRef(0);
   const lastScalar = useRef<number | null>(null);
+  const lastCompany = useRef<{ symbol: string; name?: string } | null>(null);
   const scalarEpoch = useRef(0);
   const [isExplicitBusy, setExplicitBusy] = useState(false);
   function cancelExplicitTurn() {
     explicitTurn.current++;
     lastScalar.current = null;
+    lastCompany.current = null;
     scalarEpoch.current++;
     explicitBusy.current = false;
     setExplicitBusy(false);
@@ -331,7 +335,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   /** Long questions with an engine part run as an ordered plan; everything else is answered as one question. */
   async function dispatch(text: string, priorScalar: number | null, epoch: number) {
     if (!isDeepRequest(text)) {
-      const explicit = planExplicitRequest(text);
+      const explicit = planExplicitRequest(text, lastCompany.current?.symbol ?? null);
       if (explicit) {
         const turn = ++explicitTurn.current;
         const lang = /[א-ת]/.test(text) ? "he" : "en";
@@ -367,6 +371,15 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
         setMessages((current) => [...current, next.message]);
         return;
       }
+      { const ctxSym = lastCompany.current?.symbol ?? null;
+        if (ctxSym && !symbolFromText(text) && !parseSymbolQuestion(text)) {
+          const follow = planQuestion(text, ctxSym);
+          if (follow.route === "dividends" || follow.route === "quote" || follow.route === "companynews") {
+            await answerOne(text, undefined, follow);
+            await recallNotes(text);
+            return;
+          }
+        } }
       const d = decompose(text);
       if (shouldOrchestrate(text, d, planQuestion(text).route)) {
         const he = language === "he";
@@ -520,6 +533,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
           { text: { en: "Recognized a question about a ticker.", he: "זיהיתי שאלה על סימול." } },
           { text: { en: "Looked it up in a static list built from FinanceDatabase. It holds names and types, not prices.", he: "חיפשתי ברשימה סטטית שנבנתה מ-FinanceDatabase. היא כוללת שמות וסוגים, בלי מחירים." }, trust: "KNOWLEDGE" },
           { text: { en: "No model wrote this.", he: "אף מודל לא כתב את זה." } }];
+        lastCompany.current = { symbol: info.symbol, name: info.name };
         push( { role: "copilot", trace, text: /[א-ת]/.test(text) ? `${info.symbol} הוא ${info.kind === "equity" ? "סימול של מניה" : "סימול של קרן סל או קרן"}:` : `${info.symbol} is ${info.kind === "equity" ? "a stock" : "an ETF or fund"}:`, symbol: info, prov: symOut.result.provenance });
         return;
       }
@@ -606,9 +620,25 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
       push( { role: "copilot", trace: macroOut.ok ? [...trace, { text: dataCheckLine(macroOut.result), trust: "ANALYSIS" as const }] : trace, text: macro ? (he ? "הנה הנתון מהמקור הרשמי:" : "Here is the figure from the official source:") : (he ? "לא הצלחתי לטעון עכשיו את הנתון מהמקור הרשמי, ולכן לא מציגה כלום. נסו שוב בעוד רגע." : "I could not load that figure from the official source right now, so I am not showing anything. Try again in a moment."), macro, prov: macroOut.ok ? macroOut.result.provenance : undefined });
       return;
     }
+    if (plan.quote) {
+      const he = /[א-ת]/.test(text);
+      lastCompany.current = { symbol: plan.quote.symbol };
+      const quote = await loadQuote(plan.quote.symbol).catch(() => null);
+      if (quote) lastCompany.current = { symbol: quote.symbol, name: quote.name };
+      push({ role: "copilot", trace, text: quote ? (he ? "הנה המחיר האחרון מהמקור, עם זמן הנתון:" : "Here is the latest provider figure, with its own timestamp:") : (he ? "לא הצלחתי לטעון עכשיו מחיר מאומת לסימול הזה, ולכן לא מציגה מספר. בדקו את הסימול ונסו שוב." : "I could not load a verified price for that symbol right now, so I am not showing a number. Check the ticker and try again."), quote, prov: quote ? quoteProvenance(quote) : undefined });
+      return;
+    }
+    if (plan.companynews) {
+      const he = /[א-ת]/.test(text);
+      lastCompany.current = { symbol: plan.companynews.symbol };
+      const news = await loadCompanyNews(plan.companynews.symbol).catch(() => null);
+      push({ role: "copilot", trace, text: news ? (he ? "תקציר הכותרות האחרונות. נקראו כותרות, תאריכים ומקורות בלבד, לא המאמרים המלאים:" : "A digest of the latest headlines. Only headlines, dates and sources were read, not the full articles:") : (he ? "לא מצאתי עכשיו כותרות מאומתות על החברה הזו, ולכן לא מציגה תקציר. נסו שוב בעוד זמן מה." : "I found no verified headlines for this company right now, so I am not showing a digest. Try again later."), companynews: news, prov: news ? companyNewsProvenance(news) : undefined });
+      return;
+    }
     if (plan.dividends) {
       const divOut = await runTool<DividendResult>(plan.tools[0], plan.dividends, { agentId: pickedAgent });
       const dividends = divOut.ok ? divOut.result.value : null;
+      lastCompany.current = { symbol: plan.dividends.symbol, name: dividends?.name };
       const he = /[א-ת]/.test(text);
       push( { role: "copilot", trace: divOut.ok ? [...trace, { text: dataCheckLine(divOut.result), trust: "ANALYSIS" as const }] : trace, text: dividends ? (he ? "הנה הדיבידנדים ששולמו בפועל, ובנפרד הערכה למה שצפוי:" : "Here are the dividends actually paid, and separately an estimate of what to expect:") : (he ? "לא הצלחתי לטעון עכשיו נתוני דיבידנד לסימול הזה, ולכן לא מציגה כלום. בדקו את הסימול ונסו שוב." : "I could not load dividend data for that symbol right now, so I am not showing anything. Check the ticker and try again."), dividends, prov: divOut.ok ? divOut.result.provenance : undefined });
       return;
@@ -654,6 +684,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
       if (isUnknownAnswer(turn.response.text) && !knowledge.length && wantsKnowledgeLookup(turn.response.intent)) turn.response = { ...turn.response, text: notKnownText(asked) };
       const mainText = turn.response.text;
       const retrieved = wantsKnowledgeLookup(turn.response.intent) && !knowledge.length ? retrieve(text, asked, 3).filter((r) => r.score >= MIN_RETRIEVE_SCORE && !mainText.includes(r.text.slice(0, 30))).slice(0, 2) : [];
+      if (turn.response.assets?.length === 1) lastCompany.current = { symbol: turn.response.assets[0].symbol };
       push( { role: "copilot", trace, text: turn.response.text, response: turn.response, question: text, knowledge, retrieved });
     } catch {
       push( { role: "copilot", text: t("copilot_error") });

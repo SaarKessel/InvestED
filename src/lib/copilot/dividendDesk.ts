@@ -26,13 +26,21 @@ const NOT_TICKERS = new Set(["ETF", "ETFS", "USD", "ILS", "NIS", "EUR", "SEC", "
 const DIV_CUE = /dividends?|payouts?|דיבידנד|דיבידנדים|דיביד/i;
 const EXPECT_CUE = /expect|will |next|forecast|upcoming|going to|receive|per year|annual|yield|אמור|צפוי|יקבל|אקבל|לקבל|תשואת|הקרוב|הבא/i;
 
-export function parseDividendRequest(text: string): DividendRequest | null {
-  if (text.length > 160 || !DIV_CUE.test(text) || isNegatedAsk(text)) return null;
-  let symbol: string | null = null;
-  for (const [re, s] of NAMES) if (re.test(text)) { symbol = s; break; }
-  if (!symbol) {
-    const caps = (text.match(/(?<![A-Za-z])[A-Z]{1,5}(?![A-Za-z])/g) ?? []).find((w) => !NOT_TICKERS.has(w) && w.length >= 2);
-    symbol = caps ?? null;
+/** Company or ticker named in free text: known names first, then an uppercase ticker that is not a finance term. */
+export function symbolFromText(text: string): string | null {
+  for (const [re, s] of NAMES) if (re.test(text)) return s;
+  const caps = (text.match(/(?<![A-Za-z])[A-Z]{1,5}(?![A-Za-z])/g) ?? []).find((w) => !NOT_TICKERS.has(w) && w.length >= 2);
+  return caps ?? null;
+}
+
+const DEFINITIONAL = /^(?:(?:what|מה) (?:is|are|זה|זאת|הם)|מהי|מהו|הסבר(?:י)?|תסביר(?:י)?|explain)/i;
+
+export function parseDividendRequest(text: string, contextSymbol: string | null = null): DividendRequest | null {
+  if (text.length > 160 || !DIV_CUE.test(text) || isNegatedAsk(text) || DEFINITIONAL.test(text.trim())) return null;
+  let symbol = symbolFromText(text);
+  if (!symbol && contextSymbol) {
+    // A follow-up about the company we just discussed: only when the message asks for something concrete.
+    if (EXPECT_CUE.test(text) || /(?:shares?|מניות|מניה|יחידות)/i.test(text)) symbol = contextSymbol;
   }
   if (!symbol) return null;
   const sh = /(\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:\.\d+)?|\d[\d,]*(?:\.\d+)?)\s*(?:[A-Z]{1,5}\s+)?(?:shares?|stocks?|units?|מניות|מניה|יחידות)/i.exec(text) ?? /(?:מניות|מניה)\s*(?:של)?\s*\d/.exec(text) ;
