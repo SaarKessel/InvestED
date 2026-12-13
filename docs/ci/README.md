@@ -1,6 +1,5 @@
-# CI workflow (ready, not active)
+# CI and production smoke checks
 
-`ci.yml` here runs tsc, eslint (6-warning baseline), vitest and the build on every push and PR.
-It is not in `.github/workflows/` because the GitHub token used for pushes has no `workflow` scope, so GitHub refuses the push.
-To activate: in GitHub, add the file as `.github/workflows/ci.yml` (web editor, "Add file"), or give the push token the `workflow` scope and move it.
-Run the live smoke check any time with `npm run smoke`.
+The active GitHub Actions workflow is `.github/workflows/ci.yml`. It runs on pushes to `main` and on pull requests, and checks TypeScript, lint (six-warning limit), Vitest, and the production build. The `ci.yml` next to this README is a reference copy.
+
+`npm run smoke` runs the read-only checks against the live app. It checks the app shell, sourced quotes and chart history, quote-only mode, news, movers, provider status, cron auth rejection, and public daily-feed reads. It never attempts a production database write. Verify write policies against the migration and a disposable database, not by attempting a write to production.
