@@ -25,6 +25,10 @@ export default function NewsPage() {
     setRefreshing(true);
     fetchNews()
       .then((payload) => {
+        if (!payload.available || !payload.items.length) {
+          setFailed(true);
+          return;
+        }
         resultRef.current = payload;
         setResult(payload);
         setFailed(false);
@@ -93,14 +97,15 @@ export default function NewsPage() {
           <p className="py-16 text-center text-sm text-muted-foreground">{t("news_loading")}</p>
         )}
 
-        {(failed || (result && !result.available)) && (
-          <p className="rounded-xl border border-border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
-            {t("news_unavailable")}
+        {failed && (
+          <p role="status" data-testid={result ? "news-stale-copy" : "news-feed-unavailable"} className="mb-4 rounded-xl border border-border bg-muted/40 p-4 text-center text-sm text-muted-foreground">
+            {t(result ? "news_showing_previous" : "news_unavailable")}
+            {result && <> <time dateTime={result.fetchedAt} className="whitespace-nowrap"><bdi>{new Date(result.fetchedAt).toLocaleString(language === "he" ? "he-IL" : "en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jerusalem" })}</bdi></time></>}
           </p>
         )}
 
         {result && result.available && (
-          <div className="grid gap-5 md:grid-cols-2">
+          <div data-testid="market-news-cards" className="grid gap-5 md:grid-cols-2">
             {result.items.map((item) => (
               <NewsCard key={item.id} item={item} tone={tones?.get(item.id)} />
             ))}

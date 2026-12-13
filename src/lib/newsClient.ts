@@ -33,5 +33,9 @@ export interface NewsResult {
 export async function fetchNews(): Promise<NewsResult> {
   const response = await fetch("/api/news");
   if (!response.ok) throw new Error(`news responded ${response.status}`);
-  return (await response.json()) as NewsResult;
+  const payload = (await response.json()) as Partial<NewsResult> | null;
+  if (!payload || typeof payload.available !== "boolean" || !Array.isArray(payload.items) || typeof payload.fetchedAt !== "string" || !Number.isFinite(Date.parse(payload.fetchedAt))) {
+    throw new Error("invalid news payload");
+  }
+  return payload as NewsResult;
 }

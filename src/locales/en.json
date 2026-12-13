@@ -1227,6 +1227,7 @@
   "news_scope_macro": "Macro",
   "news_no_implications": "No supported implications for this item — the headline alone is not enough to draw conclusions.",
   "news_read_original": "Read the original",
+  "news_showing_previous": "Refresh failed. Showing headlines from the last successful update:",
   "news_unavailable": "News is unavailable right now — nothing will be shown until a real source responds.",
   "news_loading": "Loading AI News...",
   "news_educational_note": "Implications are general education about this event type, not an analysis of the specific article. Full articles are never reproduced here; links open the original publisher.",
