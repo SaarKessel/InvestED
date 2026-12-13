@@ -71,8 +71,9 @@ export function ShowYourWork() {
   const [consentAsk, setConsentAsk] = useState(false);
   const [consented, setConsented] = useState(() => hasConsent());
   const fileInput = useRef<HTMLInputElement>(null);
+  const revision = useRef(0);
 
-  const edit = () => { setConfirmed(null); setShowInvalid(false); };
+  const edit = () => { revision.current++; setConfirmed(null); setShowInvalid(false); };
   const setField = (k: keyof Fields, v: string) => { setF((p) => ({ ...p, [k]: v })); edit(); };
 
   function sample(useExample: boolean) {
@@ -84,20 +85,23 @@ export function ShowYourWork() {
     if (!file) return;
     setPhotoMsg(null);
     if (checkFile(file) !== null || !file.type.startsWith("image/")) { setPhotoMsg("fail"); return; }
+    const request = ++revision.current;
     setBusy(true);
     try {
       const prepared = await prepareFile(file);
       const text = prepared ? await askAboutFile(prepared, transcriptionQuestion(kind, lang), lang) : null;
+      if (revision.current !== request) return;
       const parsed = parseTranscription(kind, text);
       if (!parsed) { setPhotoMsg("fail"); return; }
       if (parsed.compound) setF({ principal: parsed.compound.principal?.toString() ?? "", monthly: parsed.compound.monthly?.toString() ?? "", years: parsed.compound.years?.toString() ?? "", annualPct: parsed.compound.annualPct?.toString() ?? "" });
       if (parsed.cashflow) { setRate(parsed.cashflow.ratePct?.toString() ?? ""); setFlows(parsed.cashflow.flows.length ? parsed.cashflow.flows.map((x) => ({ t: String(x.t), amount: String(x.amount) })) : [{ t: "0", amount: "" }]); }
       edit(); setPhotoMsg("ok");
-    } catch { setPhotoMsg("fail"); } finally { setBusy(false); if (fileInput.current) fileInput.current.value = ""; }
+    } catch { if (revision.current === request) setPhotoMsg("fail"); } finally { setBusy(false); if (fileInput.current) fileInput.current.value = ""; }
   }
   function openPicker() { if (!consented) { setConsentAsk(true); return; } fileInput.current?.click(); }
 
   function confirm() {
+    revision.current++;
     const setup: PadSetup | null = kind === "compound"
       ? validateCompound({ principal: toNumber(f.principal), monthly: f.monthly.trim() === "" ? 0 : toNumber(f.monthly), years: toNumber(f.years), annualPct: toNumber(f.annualPct) })
       : validateCashflow(toNumber(rate), flows.map((x) => ({ t: toNumber(x.t), amount: toNumber(x.amount) })));

@@ -7,6 +7,7 @@ import {
   analyzeFinancialScenario,
   buildAIExplanationResult,
   DEFAULT_INFLATION_PCT,
+  detectExplicitAnnualReturnPct,
   computeProjection,
   ASSET_CLASSES
 } from "@/lib/calculatorEngine";
@@ -31,10 +32,13 @@ import { ShowYourWork } from "@/components/scratchpad/ShowYourWork";
 export default function CalculatorPage() {
   const { t, language } = useLanguage();
   const embedded = useEmbedded();
+  const [promptCap, setPromptCap] = useState(false);
 
   const [input, setInput] = useState("");
   const [analysis, setAnalysis] = useState<UnifiedFinancialAnalysis | null>(null);
   const [currency, setCurrency] = useState<string>(DEFAULT_CURRENCY);
+  const [comparisonRates, setComparisonRates] = useState<Record<string, string>>({});
+  const [source, setSource] = useState<{ rate: "entered" | "inherited" | "illustrative"; currency: "entered" | "inherited" | "selector" } | null>(null);
   const [clarification, setClarification] = useState<string | null>(null);
 
   // Phase 3C: per-page (per-session) conversation context.
@@ -46,6 +50,8 @@ export default function CalculatorPage() {
 
   function calculate() {
     if (!input.trim()) return;
+    if (input.length > 1200) { setAnalysis(null); setPromptCap(true); return; }
+    setPromptCap(false);
 
     const session = sessionRef.current ?? createConversationSession();
     sessionRef.current = session;
@@ -110,6 +116,12 @@ export default function CalculatorPage() {
         )
       : undefined;
 
+    setSource({
+      rate: resolution.overrides.includes("annualReturnPct") ? "entered"
+        : resolution.inheritedFromContext.includes("annualReturnPct") ? "inherited"
+        : detectExplicitAnnualReturnPct(input) !== null ? "entered" : "illustrative",
+      currency: resolution.overrides.includes("currency") ? "entered" : resolution.inheritedFromContext.includes("currency") ? "inherited" : "selector",
+    });
     const resolved = { ...rawScenario, ...mergedScenario, currency: resolvedCurrency };
     setAnalysis({
       scenario: resolved,
@@ -133,19 +145,15 @@ export default function CalculatorPage() {
 
   const comparison = scenario
     ? ASSET_CLASSES.map(asset => {
-        const result = computeProjection(
-          scenario.initialInvestment,
-          scenario.monthlyContribution,
-          scenario.years,
-          asset.annualReturnPct,
-          undefined,
-          scenario.currency
-        );
-        return { ...asset, result };
+        const configured = comparisonRates[asset.key] ?? String(asset.annualReturnPct);
+        const rate = Number(configured);
+        const valid = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(configured.trim()) && Number.isFinite(rate) && Math.abs(rate) <= 30;
+        const result = valid ? computeProjection(scenario.initialInvestment, scenario.monthlyContribution, scenario.years, rate, undefined, scenario.currency) : null;
+        return { ...asset, result, configured, rate };
       })
     : [];
 
-  const comparisonScale = Math.max(0, ...comparison.map(asset => asset.result.finalBalance));
+  const comparisonScale = Math.max(0, ...comparison.map(asset => asset.result?.finalBalance ?? 0));
 
   const aiInsight = scenario && projection ? generateAIInsight(scenario, projection, language) : null;
 
@@ -238,6 +246,7 @@ export default function CalculatorPage() {
               >
                 {t("calc_example_goal_label")}
               </button>
+              <button type="button" onClick={() => setInput(t("calc_example_explicit_text"))} className="min-h-11 rounded-full border border-border px-4 text-sm font-medium">{t("calc_example_explicit_label")}</button>
               <button
                 type="button"
                 onClick={() => setInput(t("calc_example_monthly_text"))}
@@ -265,6 +274,7 @@ export default function CalculatorPage() {
                 </option>
               ))}
             </select>
+            <p className="mt-2 text-xs text-muted-foreground">{t("calc_currency_selection_note")}</p>
           </div>
 
           {/* Bottom action row */}
@@ -288,6 +298,7 @@ export default function CalculatorPage() {
           </div>
         </div>
 
+        {promptCap && <p role="status" className="my-3 text-sm">{t("calc_prompt_cap")}</p>}
         {/* Clarification (Phase 3C): shown when a follow-up lacks context */}
         {clarification && (
           <div
@@ -318,6 +329,13 @@ export default function CalculatorPage() {
         {/* Results */}
         {scenario && projection && (
           <div className="space-y-8">
+            {source && <section className="rounded-2xl border border-border bg-muted/30 p-4 text-sm" aria-label={t("calc_source_title")} data-testid="calc-source">
+              <h2 className="font-bold">{t("calc_source_title")}</h2>
+              <ul className="mt-2 space-y-2"><li>{t("calc_mini_expected_return")}: <strong><bdi>{scenario.annualReturnPct}%</bdi></strong> · {t(`calc_source_${source.rate}`)}</li>
+              <li>{t("calc_currency_label")}: <strong><bdi>{scenario.currency}</bdi></strong> · {t(`calc_source_${source.currency}`)}</li>
+              <li>{t("proj_inflation")}: <strong><bdi>{DEFAULT_INFLATION_PCT}%</bdi></strong> · {t("calc_source_illustrative")}</li></ul>
+              <p className="mt-3 text-xs text-muted-foreground">{t("calc_source_note")}</p>
+            </section>}
             <InvestmentInsightCard
               finalBalance={projection.finalBalance}
               totalContributed={projection.totalContributed}
@@ -363,7 +381,7 @@ export default function CalculatorPage() {
               <h2 className="mb-5 text-xl font-bold md:text-2xl">
                 {t("calc_chart_title_full")}
               </h2>
-              <InvestmentGrowthChart data={projection.series} currency={scenario.currency} />
+              <InvestmentGrowthChart data={projection.series} currency={scenario.currency} inflationPct={DEFAULT_INFLATION_PCT} targetAmount={scenario.targetAmount} />
             </div>
 
             {/* Scenario Understanding */}
@@ -414,7 +432,8 @@ export default function CalculatorPage() {
               <p className="mb-6 text-base leading-7 text-muted-foreground">
                 {t("calc_comparison_subtitle_full")} {t("calc_comparison_assumptions_note")}
               </p>
-              <div className="grid gap-5 md:grid-cols-2">
+              <button type="button" onClick={() => setComparisonRates({})} className="mb-4 min-h-10 rounded-lg border border-border px-3 text-sm font-medium">{t("calc_comparison_reset")}</button>
+              <div className="grid gap-5 md:grid-cols-2" data-testid="calc-comparison">
                 {comparison.map(asset => (
                   <div
                     key={asset.key}
@@ -425,10 +444,10 @@ export default function CalculatorPage() {
                     }`}
                   >
                      <h3 className="text-xl font-bold text-foreground">{t(asset.i18nKey, asset.label)}</h3>
-                    <p className="mt-3 text-sm text-muted-foreground">
-                      {t("calc_comparison_annual")}{" "}
-                      <span className="font-semibold text-foreground">{asset.annualReturnPct}%</span>
-                    </p>
+                    <label className="mt-3 block text-sm font-medium text-muted-foreground">{t("calc_mini_expected_return")} (%)
+                      <input dir="ltr" inputMode="decimal" value={asset.configured} onChange={(e) => { const value = e.target.value; setComparisonRates((p) => ({ ...p, [asset.key]: value })); }} aria-invalid={!asset.result} className="ms-2 min-h-10 w-20 rounded-lg border border-border bg-card px-2" />
+                    </label>
+                    {asset.result ? <>
                     <p className="mt-4 text-3xl font-bold tracking-tight text-foreground">
                       {formatCurrency(asset.result.finalBalance, scenario.currency, language)}
                     </p>
@@ -454,6 +473,7 @@ export default function CalculatorPage() {
                       {t("calc_comparison_profit")}{" "}
                       {formatCurrency(asset.result.growth, scenario.currency, language)}
                     </p>
+                    </> : <p role="status" className="mt-3 text-sm text-destructive">{t("calc_comparison_bad_rate")}</p>}
                      {asset.key === scenario.assetClassKey && (
                        <span className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-primary">
                          {t("calc_comparison_selected", "Your selected scenario")}

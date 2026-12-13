@@ -11,6 +11,7 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  ReferenceLine,
 } from "recharts";
 import { useLanguage } from "@/context/languageContext";
 import { getCurrencyByCode } from "@/lib/currencies";
@@ -24,14 +25,24 @@ interface ProjectionPoint {
 interface Props {
   data: ProjectionPoint[];
   currency?: string;
+  inflationPct?: number;
+  targetAmount?: number | null;
 }
 
-export function InvestmentGrowthChart({ data, currency = "ILS" }: Props) {
+export function InvestmentGrowthChart({ data, currency = "ILS", inflationPct, targetAmount }: Props) {
   const { t, language } = useLanguage();
   const [windowYears, setWindowYears] = useState<number | "all">("all");
+  const [inRealTerms, setInRealTerms] = useState(false);
+  const real = inRealTerms && inflationPct !== undefined;
+  const realBalanceLabel = t("chart_real_balance");
+  const balanceLabel = real ? realBalanceLabel : t("investment_chart_balance_label");
   const [showDataTable, setShowDataTable] = useState(false);
   const lastYear = data.at(-1)?.year ?? 0;
-  const visibleData = useMemo(() => windowYears === "all" ? data : data.filter(point => point.year >= lastYear - windowYears), [data, lastYear, windowYears]);
+  const visibleData = useMemo(() => {
+    const ranged = windowYears === "all" ? data : data.filter(point => point.year >= lastYear - windowYears);
+    return real ? ranged.map((point) => ({ ...point, balance: point.balance / (1 + inflationPct! / 100) ** point.year })) : ranged;
+  }, [data, lastYear, windowYears, real, inflationPct]);
+  const chartGoal = !real && Number.isFinite(targetAmount) && targetAmount! > 0 ? targetAmount : null;
   const windows = [5, 10].filter(years => lastYear > years);
 
   const locale = language === "he" ? "he-IL" : "en-US";
@@ -106,16 +117,21 @@ export function InvestmentGrowthChart({ data, currency = "ILS" }: Props) {
             <button type="button" aria-pressed={windowYears === "all"} onClick={() => setWindowYears("all")} className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${windowYears === "all" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>{language === "he" ? "הכול" : "All"}</button>
           </div>}
         </div>
+        {inflationPct !== undefined && <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={t("proj_display")}>
+          {[false, true].map((mode) => <button key={String(mode)} type="button" aria-pressed={mode === real} onClick={() => setInRealTerms(mode)} className="min-h-11 min-w-11 rounded-lg border border-border px-3 text-xs font-semibold aria-pressed:border-primary aria-pressed:text-primary">{t(mode ? "proj_real" : "proj_nominal")}</button>)}
+          {real && <p className="w-full text-xs text-muted-foreground">{t("chart_real_note")} <bdi>{inflationPct}%</bdi>.</p>}
+        </div>}
+        {chartGoal && <p className="mt-3 text-sm font-semibold text-muted-foreground">{t("chart_nominal_goal")} <bdi dir="ltr">{formatCurrency(chartGoal)}</bdi></p>}
         <button type="button" aria-expanded={showDataTable} aria-controls="projection-data-table" onClick={() => setShowDataTable(current => !current)} className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-primary/30 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
           {showDataTable ? (language === "he" ? "הסתר נתונים" : "Hide data") : (language === "he" ? "הצג נתונים בטבלה" : "View data as table")}
         </button>
       </div>
 
       <div className="mb-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs font-medium text-foreground" aria-hidden="true">
-        <span className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t-[3px] border-primary" />{t("investment_chart_balance_label", "Portfolio Value")}</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t-2 border-dashed border-secondary" />{t("investment_chart_contributed_label", "Total Contributions")}</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t-[3px] border-primary" />{balanceLabel}</span>
+        {!real && <span className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t-2 border-dashed border-secondary" />{t("investment_chart_contributed_label", "Total Contributions")}</span>}{chartGoal && <span className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t-2 border-dotted border-amber-600" />{t("chart_goalline")}</span>}
       </div>
-      <div className="h-[320px] w-full min-w-0 sm:h-[350px]" role="img" aria-label={`${t("investment_chart_aria", "Investment growth chart")}. ${language === "he" ? "שנים" : "Years"} ${visibleData[0]?.year ?? 0}–${visibleData.at(-1)?.year ?? 0}. ${t("investment_chart_end_balance", "Ending portfolio value")}: ${formatCurrency(visibleData.at(-1)?.balance ?? 0)}. ${t("investment_chart_end_contributed", "Ending total contributions")}: ${formatCurrency(visibleData.at(-1)?.contributed ?? 0)}. ${t("investment_chart_simulation_note", "Simulated from entered assumptions, not guaranteed returns")}.`}>
+      <div className="h-[320px] w-full min-w-0 sm:h-[350px]" role="img" aria-label={`${t("investment_chart_aria", "Investment growth chart")}. ${language === "he" ? "שנים" : "Years"} ${visibleData[0]?.year ?? 0}–${visibleData.at(-1)?.year ?? 0}. ${t("investment_chart_end_balance", "Ending portfolio value")}: ${formatCurrency(visibleData.at(-1)?.balance ?? 0)}. ${real ? "" : `${t("investment_chart_end_contributed", "Ending total contributions")}: ${formatCurrency(visibleData.at(-1)?.contributed ?? 0)}. `}${real ? `${realBalanceLabel}. ` : ""}${chartGoal ? `${t("chart_nominal_goal")} ${formatCurrency(chartGoal)}. ` : ""}${t("investment_chart_simulation_note", "Simulated from entered assumptions, not guaranteed returns")}.`}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={visibleData}
@@ -152,7 +168,7 @@ export function InvestmentGrowthChart({ data, currency = "ILS" }: Props) {
               formatter={(value, name) => [
                 formatCurrency(Number(value)),
                 name === "balance"
-                  ? t("investment_chart_tooltip_balance", "Portfolio Value")
+                  ? balanceLabel
                   : t("investment_chart_tooltip_contributed", "Total Contributions"),
               ]}
               labelFormatter={(label) => `${t("investment_chart_label_year", "Year")} ${label}`}
@@ -170,6 +186,7 @@ export function InvestmentGrowthChart({ data, currency = "ILS" }: Props) {
               }}
             />
 
+            {chartGoal && <ReferenceLine y={chartGoal} stroke="#b45309" strokeDasharray="3 5" ifOverflow="extendDomain" />}
             <Line
               type="monotone"
               dataKey="balance"
@@ -181,7 +198,7 @@ export function InvestmentGrowthChart({ data, currency = "ILS" }: Props) {
               isAnimationActive={false}
             />
 
-            <Line
+            {!real && <Line
               type="monotone"
               dataKey="contributed"
               name="contributed"
@@ -191,7 +208,7 @@ export function InvestmentGrowthChart({ data, currency = "ILS" }: Props) {
               dot={false}
               activeDot={{ r: 4 }}
               isAnimationActive={false}
-            />
+            />}
           </LineChart>
         </ResponsiveContainer>
       </div>
@@ -199,23 +216,23 @@ export function InvestmentGrowthChart({ data, currency = "ILS" }: Props) {
       {showDataTable && <div id="projection-data-table" className="mt-4 max-h-80 overflow-auto rounded-xl border border-border" tabIndex={0}>
         <table className="w-full min-w-[340px] border-collapse text-sm tabular-nums">
           <caption className="sr-only">{language === "he" ? "ערכי הסימולציה לפי שנה, בהתאם לטווח הנבחר" : "Simulated annual values for the selected range"}</caption>
-          <thead className="sticky top-0 bg-card"><tr className="border-b border-border text-start"><th scope="col" className="p-3 text-start">{t("investment_chart_label_year", "Year")}</th><th scope="col" className="p-3 text-end">{t("investment_chart_balance_label", "Portfolio Value")}</th><th scope="col" className="p-3 text-end">{t("investment_chart_contributed_label", "Total Contributions")}</th></tr></thead>
-          <tbody>{visibleData.map(point => <tr key={point.year} className="border-b border-border/50 last:border-0"><th scope="row" className="p-3 text-start font-semibold">{point.year}</th><td className="p-3 text-end" dir="ltr">{formatCurrency(point.balance)}</td><td className="p-3 text-end" dir="ltr">{formatCurrency(point.contributed)}</td></tr>)}</tbody>
+          <thead className="sticky top-0 bg-card"><tr className="border-b border-border text-start"><th scope="col" className="p-3 text-start">{t("investment_chart_label_year", "Year")}</th><th scope="col" className="p-3 text-end">{balanceLabel}</th>{!real && <th scope="col" className="p-3 text-end">{t("investment_chart_contributed_label", "Total Contributions")}</th>}</tr></thead>
+          <tbody>{visibleData.map(point => <tr key={point.year} className="border-b border-border/50 last:border-0"><th scope="row" className="p-3 text-start font-semibold">{point.year}</th><td className="p-3 text-end" dir="ltr">{formatCurrency(point.balance)}</td>{!real && <td className="p-3 text-end" dir="ltr">{formatCurrency(point.contributed)}</td>}</tr>)}</tbody>
         </table>
       </div>}
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-border bg-muted/30 p-4">
           <p className="text-sm text-muted-foreground">
-            {t("investment_chart_balance_label", "Portfolio Value")}
+            {balanceLabel}
           </p>
 
           <p className="mt-1 font-semibold">
-            {t("investment_chart_balance_desc", "The accumulated value including investment growth.")}
+            {real ? t("chart_real_balance_desc") : t("investment_chart_balance_desc", "The accumulated value including investment growth.")}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-muted/30 p-4">
+        {!real && <div className="rounded-2xl border border-border bg-muted/30 p-4">
           <p className="text-sm text-muted-foreground">
             {t("investment_chart_contributed_label", "Total Contributions")}
           </p>
@@ -223,7 +240,7 @@ export function InvestmentGrowthChart({ data, currency = "ILS" }: Props) {
           <p className="mt-1 font-semibold">
             {t("investment_chart_contributed_desc", "The money actually invested over the period.")}
           </p>
-        </div>
+        </div>}
       </div>
     </section>
   );

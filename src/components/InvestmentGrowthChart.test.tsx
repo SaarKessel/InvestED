@@ -43,4 +43,18 @@ describe("calculator projection range controls", () => {
     expect(container.querySelectorAll('[role="group"] button')).toHaveLength(0);
     expect(container.querySelector('[role="img"]')?.getAttribute("aria-label")).toContain("0–4");
   });
+  it("switches to purchasing power and never plots nominal contributions or a nominal goal against it", () => {
+    act(() => root.render(<LanguageProvider><InvestmentGrowthChart currency="ILS" inflationPct={10} targetAmount={3400} data={[{ year: 0, balance: 1000, contributed: 1000 }, { year: 1, balance: 2200, contributed: 2200 }]} /></LanguageProvider>));
+    const label = () => container.querySelector('[role="img"]')?.getAttribute("aria-label");
+    expect(label()).toContain("3,400");
+    const real = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("כוח קנייה"))!;
+    act(() => real.click());
+    expect(label()).toContain("2,000");
+    expect(label()).not.toContain("3,400");
+    expect(label()).not.toContain("2,200");
+    const table = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("הצג נתונים"))!;
+    act(() => table.click());
+    expect(container.querySelectorAll("#projection-data-table thead th")).toHaveLength(2);
+    expect(container.querySelector("#projection-data-table")?.textContent).toContain("2,000");
+  });
 });

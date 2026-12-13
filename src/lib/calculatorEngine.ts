@@ -1371,7 +1371,7 @@ export function calculateConfidence(
 // can safely fall back to the selected asset's default.
 // ---------------------------------------------------------------------------
 
-function detectExplicitAnnualReturnPct(
+export function detectExplicitAnnualReturnPct(
   text: string
 ): number | null {
   const normalized = text
