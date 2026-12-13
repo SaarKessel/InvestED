@@ -9,10 +9,10 @@ import { GeminiLiveTransport } from "@/lib/dot/geminiLive";
 import { runTool, type DotContext, type DotTool } from "@/lib/dot/tools";
 import { VoiceOrb, type OrbState } from "./VoiceOrb";
 
-interface Props { ctx: Omit<DotContext, "language">; onClose: () => void; onFallback: (reason: string) => void }
+interface Props { homeTint?: string; ctx: Omit<DotContext, "language">; onClose: () => void; onFallback: (reason: string) => void }
 interface Pending { tool: DotTool; args: Record<string, unknown>; resolve: (ok: boolean) => void }
 
-export function DotLive({ ctx, onClose, onFallback }: Props) {
+export function DotLive({ ctx, onClose, onFallback, homeTint }: Props) {
   const { t, language } = useLanguage();
   const lang = language === "he" ? "he" : "en";
   const [state, setState] = useState<OrbState>("thinking");
@@ -70,7 +70,7 @@ export function DotLive({ ctx, onClose, onFallback }: Props) {
   const answer = (ok: boolean) => { pending?.resolve(ok); setPending(null); };
   return (
     <>
-      <VoiceOrb state={state} onClose={onClose} onTapOrb={() => { mic.current.muted = !mic.current.muted; setNote(mic.current.muted ? t("dot_muted") : null); }} note={note ?? t("dot_notice")} heard={heard} reply={reply} onStopSpeech={() => tr.current?.player.flush()} />
+      <VoiceOrb homeTint={homeTint} state={state} onClose={onClose} onTapOrb={() => { mic.current.muted = !mic.current.muted; setNote(mic.current.muted ? t("dot_muted") : null); }} note={note ?? t("dot_notice")} heard={heard} reply={reply} onStopSpeech={() => tr.current?.player.flush()} />
       {done.length > 0 && !pending ? createPortal(<div className="fixed inset-x-0 bottom-24 z-[102] mx-auto w-fit rounded-full border border-border/60 bg-card px-4 py-2 text-xs" role="status" data-testid="dot-done">{t("dot_done")}: {done[done.length - 1]}</div>, document.body) : null}
       {pending ? createPortal(
         <div data-dot-ui="" role="alertdialog" aria-modal="true" aria-label={t("dot_confirm_title")} className="fixed inset-x-4 bottom-28 z-[103] mx-auto max-w-md rounded-2xl border border-border bg-card p-4 shadow-2xl" data-testid="dot-confirm">
