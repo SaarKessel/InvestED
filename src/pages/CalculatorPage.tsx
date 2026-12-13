@@ -1,9 +1,12 @@
 import { useRef, useState } from "react";
 import PortfolioPromptLab from "@/components/calculator/PortfolioPromptLab";
+import { ProjectionWorkbench } from "@/components/calculator/ProjectionWorkbench";
 import { DcfCard } from "@/components/calculator/DcfCard";
 import { Link } from "react-router-dom";
 import {
-  analyzeFinancialScenarioWithProjection,
+  analyzeFinancialScenario,
+  buildAIExplanationResult,
+  DEFAULT_INFLATION_PCT,
   computeProjection,
   ASSET_CLASSES
 } from "@/lib/calculatorEngine";
@@ -54,18 +57,19 @@ export default function CalculatorPage() {
     // Missing context: ask for clarification instead of
     // guessing or silently dropping the question.
     if (resolution.status === "needs_clarification") {
+      setAnalysis(null);
       setClarification(resolution.clarification?.question ?? null);
       return;
     }
     setClarification(null);
 
-    const result = analyzeFinancialScenarioWithProjection(input, language);
+    const rawScenario = analyzeFinancialScenario(input);
 
     // Context-resolved scenario (follow-ups inherit unchanged
     // parameters; explicit current-turn values always win). When the
     // turn is not financial, the UI selection still outranks the
     // engine's safe default.
-    const mergedScenario = resolution.scenario ?? { ...result.scenario, currency };
+    const mergedScenario = resolution.scenario ?? { ...rawScenario, currency };
 
     // Single resolved currency for the whole result:
     // explicit current-turn > inherited context > UI selection >
@@ -76,8 +80,14 @@ export default function CalculatorPage() {
       !Number.isFinite(mergedScenario.initialInvestment) ||
       !Number.isFinite(mergedScenario.monthlyContribution) ||
       !Number.isFinite(mergedScenario.years) ||
-      !Number.isFinite(mergedScenario.annualReturnPct)
+      !Number.isFinite(mergedScenario.annualReturnPct) ||
+      mergedScenario.years > 60 || mergedScenario.years <= 0 ||
+      mergedScenario.initialInvestment < 0 || mergedScenario.initialInvestment > 100_000_000 ||
+      mergedScenario.monthlyContribution < 0 || mergedScenario.monthlyContribution > 1_000_000 ||
+      Math.abs(mergedScenario.annualReturnPct) > 30
     ) {
+      setAnalysis(null);
+      setClarification(t("proj_invalid"));
       return;
     }
 
@@ -100,12 +110,10 @@ export default function CalculatorPage() {
         )
       : undefined;
 
+    const resolved = { ...rawScenario, ...mergedScenario, currency: resolvedCurrency };
     setAnalysis({
-      ...result,
-      scenario: {
-        ...mergedScenario,
-        currency: resolvedCurrency,
-      },
+      scenario: resolved,
+      aiExplanation: buildAIExplanationResult(resolved, language),
       projection: {
         ...projection,
         currency: resolvedCurrency,
@@ -169,10 +177,13 @@ export default function CalculatorPage() {
 
         <Link to="/loans" className="mb-8 flex min-h-11 items-center justify-center rounded-2xl border border-primary/30 bg-primary/5 px-5 text-center text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{t("loan_calculator_link")}</Link>
 
+        <nav aria-label={t("calc_sections")} className="mb-4 flex flex-wrap gap-2">
+          {[["portfolio-lab", "portfolio_lab_title"], ["calc-prompt", "calc_box_title_what"], ["projection-workbench", "proj_title"], ["calc-dcf", "dcf_title"], ["calc-scratchpad", "calc_scratchpad"]].map(([id, label]) => <button key={id} type="button" onClick={() => document.getElementById(id)?.scrollIntoView({ block: "start" })} className="min-h-10 rounded-xl border border-border bg-background px-3 text-xs font-semibold text-foreground hover:bg-muted">{t(label)}</button>)}
+        </nav>
         <PortfolioPromptLab />
 
         {/* Scenario Input */}
-        <div className="projection-surface relative mb-8 overflow-hidden rounded-3xl border border-primary/20 bg-card p-5 shadow-soft md:p-7">
+        <div id="calc-prompt" className="projection-surface relative mb-8 overflow-hidden rounded-3xl border border-primary/20 bg-card p-5 shadow-soft md:p-7">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/70 to-transparent" />
           <div className="mb-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
@@ -391,7 +402,7 @@ export default function CalculatorPage() {
                 {" "}{t("calc_insight_monthly_with")}{" "}
                 <span className="font-bold text-foreground">{formatCurrency(scenario.monthlyContribution, scenario.currency, language)}</span>
                 {" "}{t("calc_insight_future")}{" "}
-                <span className="font-bold text-success">{formatCurrency(projection.finalBalance, scenario.currency, language)}</span>
+                <span className="font-bold text-foreground">{formatCurrency(projection.finalBalance, scenario.currency, language)}</span>
               </p>
             </div>
 
@@ -439,7 +450,7 @@ export default function CalculatorPage() {
                         </div>
                       );
                     })()}
-                    <p className="mt-3 text-base font-bold text-success">
+                    <p className={`mt-3 text-base font-bold ${asset.result.growth < 0 ? "text-destructive" : "text-success"}`}>
                       {t("calc_comparison_profit")}{" "}
                       {formatCurrency(asset.result.growth, scenario.currency, language)}
                     </p>
@@ -466,8 +477,9 @@ export default function CalculatorPage() {
             </div>
           </div>
         )}
-        <div className="mt-8"><DcfCard /></div>
-        <div className="mt-8 px-4 pb-8 md:px-0"><ShowYourWork /></div>
+        <ProjectionWorkbench key={scenario ? JSON.stringify([scenario.initialInvestment, scenario.monthlyContribution, scenario.years, scenario.annualReturnPct, scenario.targetAmount]) : "default"} currency={scenario?.currency ?? currency} prefill={scenario ? { initial: String(scenario.initialInvestment), monthly: String(scenario.monthlyContribution), years: String(scenario.years), rate: String(scenario.annualReturnPct), inflation: String(DEFAULT_INFLATION_PCT), target: scenario.targetAmount ? String(scenario.targetAmount) : "" } : undefined} />
+        <div id="calc-dcf" className="mt-8"><DcfCard /></div>
+        <div id="calc-scratchpad" className="mt-8 px-4 pb-8 md:px-0"><ShowYourWork /></div>
       </main>
     </div>
   );

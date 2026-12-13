@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Calculator, ExternalLink } from 'lucide-react';
 import { Layout, DisclaimerBanner } from '@/components/layout/Layout';
 import { useLanguage } from '@/context/languageContext';
-import { estimateFixedLoan } from '@/lib/loanEducation';
+import { estimateFixedLoan, fixedLoanSchedule } from '@/lib/loanEducation';
 import { BIS_RATE_METHODOLOGY, BIS_RATE_SERIES, BIS_RATE_TERMS } from '@/lib/bisPolicyRate';
 import { fetchBisRateHistory, type BisRateResult } from '@/lib/bisRateClient';
 
@@ -20,6 +20,7 @@ export default function LoanLearningPage() {
   const estimate = principal.trim() && rate.trim() && months.trim()
     ? estimateFixedLoan(Number(principal), Number(rate), Number(months))
     : null;
+  const schedule = estimate ? fixedLoanSchedule(estimate) : [];
   const money = (amount: number) => new Intl.NumberFormat(language === 'he' ? 'he-IL' : 'en-US', { style: 'currency', currency: 'ILS', maximumFractionDigits: 2 }).format(amount);
   const field = (id: string, label: string, value: string, set: (value: string) => void, min: string, max: string, step: string) => <label htmlFor={id} className="block text-sm font-semibold text-foreground">{label}
     <input id={id} type="number" inputMode="decimal" min={min} max={max} step={step} value={value} onChange={event => set(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-4 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
@@ -41,6 +42,11 @@ export default function LoanLearningPage() {
         {([['loan_monthly', estimate.monthlyPayment], ['loan_total', estimate.totalPaid], ['loan_interest', estimate.totalInterest]] as const).map(([key, value]) => <div className="rounded-2xl border border-border bg-background p-4" key={key}><p className="text-sm text-muted-foreground">{t(key)}</p><p className="mt-2 font-display text-xl font-bold tabular-nums" dir="ltr">{money(value)}</p></div>)}
       </div>}
       <p className="mt-5 text-sm leading-6 text-muted-foreground">{t('loan_formula')}</p>
+      {schedule.length > 0 && <details className="mt-4 rounded-xl border border-border p-3">
+        <summary className="cursor-pointer font-semibold">{t("loan_schedule_title")}</summary><div className="mt-3 max-h-64 overflow-auto" tabIndex={0}>
+          <table className="w-full text-sm"><thead><tr>{["month", "principal", "interest", "balance"].map((key) => <th key={key} scope="col" className="px-1 py-2 text-start">{t(`loan_schedule_${key}`)}</th>)}</tr></thead>
+          <tbody>{schedule.map((row) => <tr key={row.month} className="border-t border-border/60"><th scope="row" className="px-1 py-1 text-start">{row.month}</th>{([row.principal, row.interest, row.balance]).map((value, i) => <td key={i} className="px-1 py-1"><bdi dir="ltr">{money(value)}</bdi></td>)}</tr>)}</tbody></table>
+        </div></details>}
     </div>
     <section className="mt-8 rounded-3xl border border-primary/20 bg-card p-5 shadow-soft md:p-7" aria-label={language === 'he' ? 'היסטוריית ריבית הבנק המרכזי' : 'Central bank policy rate history'}>
       <h2 className="text-xl font-bold">{language === 'he' ? 'היסטוריית ריבית בנק ישראל לפי BIS' : 'BIS history: Bank of Israel policy rate'}</h2>

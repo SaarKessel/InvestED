@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimateFixedLoan } from './loanEducation';
+import { estimateFixedLoan, fixedLoanSchedule } from './loanEducation';
 describe('educational fixed-rate loan calculation', () => {
   it('keeps principal and zero-interest installments exact', () => {
     expect(estimateFixedLoan(1200, 0, 12)).toMatchObject({ monthlyPayment: 100, totalPaid: 1200, totalInterest: 0 });
@@ -15,4 +15,14 @@ describe('educational fixed-rate loan calculation', () => {
       expect(estimateFixedLoan(...args)).toBeNull();
     }
   });
+});
+
+it("reconciles every monthly principal and interest row with the estimate", () => {
+  const loan = estimateFixedLoan(10000, 6, 24)!;
+  const rows = fixedLoanSchedule(loan);
+  expect(rows).toHaveLength(24);
+  expect(rows[0].interest).toBe(50);
+  expect(rows.at(-1)?.balance).toBe(0);
+  expect(rows.reduce((sum, row) => sum + row.principal, 0)).toBeCloseTo(loan.principal, 8);
+  expect(rows.reduce((sum, row) => sum + row.interest, 0)).toBeCloseTo(loan.totalInterest, 8);
 });

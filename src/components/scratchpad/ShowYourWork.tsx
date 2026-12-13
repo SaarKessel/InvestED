@@ -7,6 +7,8 @@ import { bi, pick, type Lang } from "@/lib/literacy/bilingual";
 import { fmtNumber, LIMITS, parseTranscription, solveCashflow, solveCompound, timelineEvents, toNumber, transcriptionQuestion, validateCashflow, validateCompound, type PadKind, type PadSetup } from "@/lib/scratchpad/workPad";
 
 const T = {
+  example: bi("Load an example", "טעינת דוגמה"),
+  reset: bi("Clear fields", "ניקוי שדות"),
   title: bi("Show your work", "הראו את החישוב"),
   intro: bi("Set up the problem yourself. You can type it, or add a photo of your hand sketch to fill the fields. You confirm every input, and the calculator engine does all the math.", "הגדירו את התרגיל בעצמכם. אפשר להקליד, או להוסיף תמונה של השרטוט שלכם כדי למלא את השדות. אתם מאשרים כל נתון, ומנוע המחשבון עושה את כל החישוב."),
   compound: bi("Compound interest", "ריבית דריבית"),
@@ -73,6 +75,11 @@ export function ShowYourWork() {
   const edit = () => { setConfirmed(null); setShowInvalid(false); };
   const setField = (k: keyof Fields, v: string) => { setF((p) => ({ ...p, [k]: v })); edit(); };
 
+  function sample(useExample: boolean) {
+    edit(); setPhotoMsg(null);
+    if (kind === "compound") setF(useExample ? { principal: "1000", monthly: "100", years: "2", annualPct: "0" } : EMPTY);
+    else { setRate(useExample ? "10" : ""); setFlows([{ t: "0", amount: useExample ? "-1000" : "" }, { t: "1", amount: useExample ? "1100" : "" }]); }
+  }
   async function onFile(file: File | undefined) {
     if (!file) return;
     setPhotoMsg(null);
@@ -109,11 +116,12 @@ export function ShowYourWork() {
       <p className="mt-1 text-sm text-muted-foreground">{pick(T.intro, lang)}</p>
       <div className="mt-3 flex gap-2" role="group" aria-label={pick(T.title, lang)}>
         {(["compound", "cashflow"] as PadKind[]).map((k) => (
-          <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); edit(); setPhotoMsg(null); }}
+          <button key={k} type="button" disabled={busy} aria-pressed={kind === k} onClick={() => { setKind(k); edit(); setPhotoMsg(null); }}
             className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${kind === k ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}>{pick(T[k], lang)}</button>
         ))}
       </div>
 
+      <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => sample(true)} className="min-h-9 rounded-lg border border-border px-3 text-xs font-semibold">{pick(T.example, lang)}</button><button type="button" disabled={busy} onClick={() => sample(false)} className="min-h-9 rounded-lg border border-border px-3 text-xs">{pick(T.reset, lang)}</button></div>
       {kind === "compound" ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-4">
           {(["principal", "monthly", "years", "annualPct"] as const).map((k) => (

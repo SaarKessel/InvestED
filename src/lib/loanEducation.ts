@@ -18,3 +18,16 @@ export function estimateFixedLoan(principal: number, annualRatePct: number, mont
   const totalPaid = monthlyPayment * months;
   return { monthlyPayment, totalPaid, totalInterest: Math.max(0, totalPaid - principal), principal, months, annualRatePct };
 }
+
+/** Unrounded balances; presentation rounds, so rounding never changes the repayment math. */
+export function fixedLoanSchedule(loan: LoanEstimate) {
+  const rows: { month: number; interest: number; principal: number; balance: number }[] = [];
+  let balance = loan.principal;
+  for (let month = 1; month <= loan.months; month++) {
+    const interest = balance * loan.annualRatePct / 1200;
+    const principal = month === loan.months ? balance : Math.min(balance, loan.monthlyPayment - interest);
+    balance = Math.max(0, balance - principal);
+    rows.push({ month, interest, principal, balance });
+  }
+  return rows;
+}
