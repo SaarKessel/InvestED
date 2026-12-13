@@ -1305,6 +1305,7 @@
   "learn_title": "Learn investing as a skill, not a collection of screens.",
   "learn_subtitle": "A clear loop that turns concepts into decisions you can explain: diagnose, learn, practice, simulate, reflect and measure progress.",
   "learn_progress": "Learning loop progress",
+  "learn_local_save_failed": "Progress could not be saved on this device. You can keep going here, but reloading may lose these changes.",
   "learn_local_note": "Saved only on this device. No account or cloud sync is implied.",
   "learn_diag_step": "Step 1 of 5",
   "learn_diag_title": "Build your learning path",

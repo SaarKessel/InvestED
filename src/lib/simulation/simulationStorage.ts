@@ -13,9 +13,9 @@ const LEADERBOARD_KEY = "invested_simulation_leaderboard";
 
 export function getCurrentSimulation(): PortfolioSimulation | null {
   if (typeof window === "undefined") return null;
-  const raw = window.localStorage.getItem(CURRENT_KEY);
-  if (!raw) return null;
   try {
+    const raw = window.localStorage.getItem(CURRENT_KEY);
+    if (!raw) return null;
     const parsed = JSON.parse(raw) as PortfolioSimulation;
     return parsed && typeof parsed.id === "string" ? parsed : null;
   } catch {

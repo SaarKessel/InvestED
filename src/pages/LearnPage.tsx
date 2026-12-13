@@ -15,6 +15,7 @@ import { getCurrentSimulation } from "@/lib/simulation/simulationStorage";
 export default function LearnPage() {
   const { t } = useLanguage();
   const [state, setState] = useState<LearningJourneyState>(() => readLearningJourney());
+  const [saveFailed, setSaveFailed] = useState(false);
   const [level, setLevel] = useState<LearningLevel>("foundation");
   const [goal, setGoal] = useState<LearningGoal>("confidence");
   const [minutes, setMinutes] = useState<30 | 60 | 120>(60);
@@ -34,7 +35,7 @@ export default function LearnPage() {
 
   function update(nextState: LearningJourneyState) {
     setState(nextState);
-    saveLearningJourney(nextState);
+    setSaveFailed(!saveLearningJourney(nextState));
   }
 
   function finishDiagnostic() {
@@ -76,6 +77,7 @@ export default function LearnPage() {
     </section>
 
     <section className="container max-w-6xl py-10 md:py-16">
+      {saveFailed && <p role="status" className="mb-5 rounded-xl border border-border p-3 text-sm">{t("learn_local_save_failed")}</p>}
       {!state.diagnostic ? <Card className="overflow-hidden border-primary/20">
         <CardContent className="p-6 md:p-10">
           <div className="flex items-center gap-3"><div className="rounded-2xl bg-primary/10 p-3 text-primary"><Target className="h-6 w-6" /></div><div><p className="text-xs font-bold uppercase tracking-wider text-primary">{t("learn_diag_step")}</p><h2 className="text-2xl font-extrabold">{t("learn_diag_title")}</h2></div></div>
@@ -93,7 +95,7 @@ export default function LearnPage() {
       </Card> : <>
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-bold uppercase tracking-wider text-primary">{t("learn_path_eyebrow")}</p><h2 className="mt-2 text-3xl font-extrabold">{t(`learn_path_${state.diagnostic.goal}`)}</h2><p className="mt-2 text-sm text-muted-foreground">{t("learn_path_schedule").replace("{minutes}", String(state.diagnostic.minutesPerWeek))}</p></div><Button variant="outline" size="sm" onClick={() => update({ diagnostic: null, completedSteps: [], reflection: "", updatedAt: "" })}><RotateCcw className="h-4 w-4" />{t("learn_redo")}</Button></div>
         <RecommendedPath diagnostic={state.diagnostic} quiz={quiz} />
-        <div className="grid gap-5 lg:grid-cols-2">{plan.map((item, index) => { const done=state.completedSteps.includes(item.id); const current=next===item.id; const Icon=item.icon; return <Card key={item.id} className={cn("relative overflow-hidden",current&&"border-primary/50 shadow-lg",done&&"bg-primary/[.035]")}><CardContent className="p-6"><div className="flex items-start gap-4"><div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl",done?"bg-primary text-white":"bg-primary/10 text-primary")}>{done?<Check className="h-5 w-5"/>:<Icon className="h-5 w-5"/>}</div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="text-xs font-bold text-muted-foreground">{t("learn_stage")} {index+2}/5</span>{current&&<Badge>{t("learn_next")}</Badge>}{done&&<Badge variant="success">{t("learn_done")}</Badge>}</div><h3 className="mt-2 text-xl font-bold">{item.title}</h3><p className="mt-2 text-sm leading-7 text-muted-foreground">{item.text}</p><div className="mt-5 flex flex-wrap gap-2"><Link to={item.href}><Button size="sm">{item.action}<ChevronRight className="h-4 w-4" /></Button></Link><Button size="sm" variant="outline" onClick={()=>toggleStep(item.id)}>{done?t("learn_mark_not_done"):t("learn_mark_done")}</Button></div></div></div></CardContent></Card>})}</div>
+        <div className="grid gap-5 lg:grid-cols-2">{plan.map((item, index) => { const done=state.completedSteps.includes(item.id); const current=next===item.id; const Icon=item.icon; return <Card key={item.id} className={cn("relative overflow-hidden",current&&"border-primary/50 shadow-lg",done&&"bg-primary/[.035]")}><CardContent className="p-6"><div className="flex items-start gap-4"><div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl",done?"bg-primary text-white":"bg-primary/10 text-primary")}>{done?<Check className="h-5 w-5"/>:<Icon className="h-5 w-5"/>}</div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="text-xs font-bold text-muted-foreground">{t("learn_stage")} {index+2}/5</span>{current&&<Badge>{t("learn_next")}</Badge>}{done&&<Badge variant="success">{t("learn_done")}</Badge>}</div><h3 className="mt-2 text-xl font-bold">{item.title}</h3><p className="mt-2 text-sm leading-7 text-muted-foreground">{item.text}</p><div className="mt-5 flex flex-wrap gap-2"><Link to={item.href} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{item.action}<ChevronRight aria-hidden="true" className="h-4 w-4 rtl:rotate-180" /></Link><Button size="sm" variant="outline" onClick={()=>toggleStep(item.id)}>{done?t("learn_mark_not_done"):t("learn_mark_done")}</Button></div></div></div></CardContent></Card>})}</div>
         <Card className="mt-6 border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card"><CardContent className="p-6 md:p-8"><div className="flex items-start gap-4"><div className="rounded-2xl bg-primary/10 p-3 text-primary"><BrainCircuit className="h-6 w-6" /></div><div><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-extrabold">{t("learn_coach_title")}</h2><Badge variant="outline">{t("learn_evidence_badge")}</Badge></div><p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">{insight}</p><p className="mt-3 text-xs text-muted-foreground">{t("learn_feedback_scope")}</p></div></div></CardContent></Card>
         {progress===100&&<Card className="mt-6 border-primary bg-primary text-white"><CardContent className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center"><Trophy className="h-9 w-9"/><div className="flex-1"><h2 className="text-xl font-extrabold text-white">{t("learn_cycle_complete_title")}</h2><p className="mt-1 text-sm text-white/80">{t("learn_cycle_complete_text")}</p></div><Button variant="secondary" onClick={()=>update({...state,completedSteps:[]})}>{t("learn_new_cycle")}</Button></CardContent></Card>}
       </>}

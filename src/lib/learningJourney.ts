@@ -1,3 +1,5 @@
+import { PATH_TOPICS } from "./learningPath";
+
 export type LearningLevel = "foundation" | "builder" | "advanced";
 export type LearningGoal = "confidence" | "portfolio" | "analysis";
 export type JourneyStepId = "lesson" | "practice" | "simulation" | "reflection";
@@ -27,43 +29,58 @@ export const EMPTY_LEARNING_JOURNEY: LearningJourneyState = {
   updatedAt: "",
 };
 
+const JOURNEY_STEPS: readonly JourneyStepId[] = ["lesson", "practice", "simulation", "reflection"];
+const isStep = (value: unknown): value is JourneyStepId => JOURNEY_STEPS.some((step) => step === value);
+const topicIds = new Set(PATH_TOPICS.map((topic) => String(topic.id)));
+
+function normalizeDiagnostic(raw: unknown): LearningDiagnostic | null {
+  if (!raw || typeof raw !== "object") return null;
+  const value = raw as Partial<LearningDiagnostic>;
+  const { level, goal, minutesPerWeek, completedAt } = value;
+  if ((level !== "foundation" && level !== "builder" && level !== "advanced") ||
+      (goal !== "confidence" && goal !== "portfolio" && goal !== "analysis") ||
+      (minutesPerWeek !== 30 && minutesPerWeek !== 60 && minutesPerWeek !== 120) ||
+      typeof completedAt !== "string" || !Number.isFinite(Date.parse(completedAt))) return null;
+  return { level, goal, minutesPerWeek, completedAt, knownTopics: Array.isArray(value.knownTopics) ? [...new Set(value.knownTopics.filter((topic) => typeof topic === "string" && topicIds.has(topic)))] : [] };
+}
+
 export function readLearningJourney(): LearningJourneyState {
   if (typeof window === "undefined") return EMPTY_LEARNING_JOURNEY;
-  const raw = window.localStorage.getItem(LEARNING_JOURNEY_KEY);
-  if (!raw) return EMPTY_LEARNING_JOURNEY;
   try {
-    const value = JSON.parse(raw) as Partial<LearningJourneyState>;
+    const raw = window.localStorage.getItem(LEARNING_JOURNEY_KEY);
+    if (!raw) return EMPTY_LEARNING_JOURNEY;
+    const value = JSON.parse(raw) as Partial<LearningJourneyState> | null;
+    if (!value || typeof value !== "object") return EMPTY_LEARNING_JOURNEY;
+    const diagnostic = normalizeDiagnostic(value.diagnostic);
     return {
-      diagnostic: value.diagnostic ?? null,
-      completedSteps: Array.isArray(value.completedSteps)
-        ? value.completedSteps.filter((step): step is JourneyStepId =>
-            ["lesson", "practice", "simulation", "reflection"].includes(String(step)))
-        : [],
+      diagnostic,
+      completedSteps: diagnostic && Array.isArray(value.completedSteps) ? [...new Set(value.completedSteps.filter(isStep))] : [],
       reflection: typeof value.reflection === "string" ? value.reflection.slice(0, 1000) : "",
       updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : "",
     };
-  } catch {
-    return EMPTY_LEARNING_JOURNEY;
-  }
+  } catch { return EMPTY_LEARNING_JOURNEY; }
 }
 
-export function saveLearningJourney(state: LearningJourneyState): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(LEARNING_JOURNEY_KEY, JSON.stringify({
-    ...state,
-    completedSteps: [...new Set(state.completedSteps)],
-    reflection: state.reflection.slice(0, 1000),
-    updatedAt: new Date().toISOString(),
-  }));
+export function saveLearningJourney(state: LearningJourneyState): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    window.localStorage.setItem(LEARNING_JOURNEY_KEY, JSON.stringify({
+      ...state,
+      completedSteps: [...new Set(state.completedSteps.filter(isStep))],
+      reflection: state.reflection.slice(0, 1000),
+      updatedAt: new Date().toISOString(),
+    }));
+    return true;
+  } catch { return false; }
 }
 
 export function journeyProgress(state: LearningJourneyState): number {
   if (!state.diagnostic) return 0;
-  return Math.round((1 + state.completedSteps.length) / 5 * 100);
+  return Math.round((1 + new Set(state.completedSteps.filter(isStep)).size) / 5 * 100);
 }
 
 export function nextJourneyStep(state: LearningJourneyState): JourneyStepId | "diagnostic" | "complete" {
   if (!state.diagnostic) return "diagnostic";
-  return (["lesson", "practice", "simulation", "reflection"] as JourneyStepId[])
+  return JOURNEY_STEPS
     .find((step) => !state.completedSteps.includes(step)) ?? "complete";
 }

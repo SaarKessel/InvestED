@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
-import { EMPTY_LEARNING_JOURNEY, journeyProgress, nextJourneyStep, readLearningJourney, saveLearningJourney } from "./learningJourney";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_LEARNING_JOURNEY, LEARNING_JOURNEY_KEY, journeyProgress, nextJourneyStep, readLearningJourney, saveLearningJourney } from "./learningJourney";
 
 describe("learning journey", () => {
   beforeEach(() => localStorage.clear());
@@ -20,4 +20,22 @@ describe("learning journey", () => {
     localStorage.setItem("invested_learning_journey_v1", "not json");
     expect(readLearningJourney()).toEqual(EMPTY_LEARNING_JOURNEY);
   });
+  it("restarts a malformed diagnostic without carrying its stale steps into a fresh plan", () => {
+    localStorage.setItem(LEARNING_JOURNEY_KEY, JSON.stringify({ diagnostic: { level: "foundation", goal: "not-a-goal", minutesPerWeek: 60 }, completedSteps: ["lesson"] }));
+    expect(readLearningJourney()).toEqual(EMPTY_LEARNING_JOURNEY);
+  });
+  it("deduplicates steps and validates topics without changing valid progress", () => {
+    localStorage.setItem(LEARNING_JOURNEY_KEY, JSON.stringify({ diagnostic: { level: "foundation", goal: "confidence", minutesPerWeek: 60, completedAt: "2026-12-01", knownTopics: ["risk", "risk", "nonsense", 1] }, completedSteps: ["lesson", "lesson", "practice", "simulation", "reflection", "extra"] }));
+    const state = readLearningJourney();
+    expect(state.diagnostic?.knownTopics).toEqual(["risk"]);
+    expect(state.completedSteps).toEqual(["lesson", "practice", "simulation", "reflection"]);
+    expect(journeyProgress(state)).toBe(100);
+  });
+  it("falls back without throwing when browser storage is denied and reports unsuccessful writes", () => {
+    const read = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("denied"); });
+    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("denied"); });
+    try { expect(readLearningJourney()).toEqual(EMPTY_LEARNING_JOURNEY); expect(saveLearningJourney(EMPTY_LEARNING_JOURNEY)).toBe(false); }
+    finally { read.mockRestore(); write.mockRestore(); }
+  });
+
 });

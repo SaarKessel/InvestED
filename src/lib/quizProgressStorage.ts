@@ -60,11 +60,11 @@ function readBestMap(): BestScoreMap {
   if (typeof window === "undefined") {
     return {};
   }
-  const raw = window.localStorage.getItem(QUIZ_BEST_KEY);
-  if (!raw) {
-    return {};
-  }
   try {
+    const raw = window.localStorage.getItem(QUIZ_BEST_KEY);
+    if (!raw) {
+      return {};
+    }
     const parsed = JSON.parse(raw) as BestScoreMap;
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
