@@ -35,6 +35,8 @@ for (const language of ["he", "en"] as const) {
     expect(container.querySelector("[data-testid=health-summary]")).not.toBeNull();
     expect(container.textContent).not.toMatch(/private question/);
     act(() => { [...container.querySelectorAll("button")].at(-1)!.click(); });
+    expect(container.querySelector("[data-testid=health-summary]")).not.toBeNull();
+    act(() => { container.querySelectorAll<HTMLButtonElement>("[data-testid=health-clear-confirm] button")[1].click(); });
     expect(container.querySelector("[data-testid=health-empty]")).not.toBeNull();
   });
 }
@@ -56,4 +58,21 @@ it("keywords reach the new pages without the shorter knowledge keyword winning",
   expect(resolveToolKeyword("open the knowledge map")).toBe("/knowledge-map");
   expect(resolveToolKeyword("show system health")).toBe("/system-health");
   expect(resolveToolKeyword("open the intelligence center")).toBe("/intelligence");
+});
+
+it("health skips malformed traces and does not clear the display when deletion is blocked", () => {
+  recordTrace({ at: 1, route: "deep", tools: [], ms: 120, ok: true, failedChecks: [], live: "none", question: "private question" });
+  const key = "invested.traces.v1";
+  const existing = JSON.parse(localStorage.getItem(key)!);
+  localStorage.setItem(key, JSON.stringify([...existing, { at: 0, route: "broken" }, { ...existing[0], ms: -2 }]));
+  render("en", SystemHealthPage);
+  expect(container.querySelectorAll("tbody tr")).toHaveLength(1);
+  const remove = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => { throw new Error("blocked"); });
+  try {
+    act(() => { [...container.querySelectorAll("button")].at(-1)!.click(); });
+    act(() => { container.querySelectorAll<HTMLButtonElement>("[data-testid=health-clear-confirm] button")[1].click(); });
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(container.textContent).toContain("Deletion could not be confirmed");
+    expect(JSON.parse(localStorage.getItem(key)!)).toHaveLength(3);
+  } finally { remove.mockRestore(); }
 });
