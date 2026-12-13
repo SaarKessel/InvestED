@@ -1,34 +1,35 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { getCurrentSimulation, saveCurrentSimulation, clearCurrentSimulation, getLeaderboard, addLeaderboardEntry } from "./simulationStorage";
 import type { LeaderboardEntry, PortfolioSimulation } from "./simulationEngine";
 
-const sim = { id: "s1" } as unknown as PortfolioSimulation;
-const entry = (id: string, score = 10) => ({ id, score }) as unknown as LeaderboardEntry;
+const date = '2026-12-01T20:00:00Z';
+const end = '2026-12-08T20:00:00Z';
+const sim: PortfolioSimulation = {id:'s1',nickname:'Fixture',windowDays:7,startedAt:date,endsAt:end,status:'active',budget:10_000,currency:'USD',positions:[{symbol:'SPY',name:'SPY',weightPct:100,currency:'USD',entryPrice:100,units:100,entryDataSource:'yahoo_finance',entryTimestamp:date}]};
+const entry = (id: string, score = 10): LeaderboardEntry => ({ id, nickname:'Fixture',windowDays:7,startedAt:date,completedAt:end,returnPct:score,finalValue:11_000,budget:10_000,currency:'USD' });
 
 beforeEach(() => window.localStorage.clear());
+afterEach(() => vi.restoreAllMocks());
 
 describe("current simulation storage", () => {
   it("round-trips a saved simulation", () => {
     expect(getCurrentSimulation()).toBeNull();
     saveCurrentSimulation(sim);
-    expect(getCurrentSimulation()?.id).toBe("s1");
+    expect(getCurrentSimulation()).toEqual(sim);
     clearCurrentSimulation();
     expect(getCurrentSimulation()).toBeNull();
   });
-  it("returns null for corrupted or shapeless payloads", () => {
-    window.localStorage.setItem("invested_simulation_current", "{not json");
-    expect(getCurrentSimulation()).toBeNull();
-    window.localStorage.setItem("invested_simulation_current", '{"nope":1}');
+  it.each(['{not json','{"nope":1}','{"id":"s1","status":"active"}',JSON.stringify({...sim,positions:[null]}),JSON.stringify({...sim,endsAt:'bad'})])('rejects broken saved simulation %s', raw => {
+    window.localStorage.setItem("invested_simulation_current", raw);
     expect(getCurrentSimulation()).toBeNull();
   });
 });
 describe("leaderboard storage", () => {
-  it("starts empty and rejects corrupted payloads", () => {
+  it("handles blocked storage or malformed rows without taking down the panel", () => {
     expect(getLeaderboard()).toEqual([]);
-    window.localStorage.setItem("invested_simulation_leaderboard", "{oops");
-    expect(getLeaderboard()).toEqual([]);
-    window.localStorage.setItem("invested_simulation_leaderboard", '{"a":1}');
+    window.localStorage.setItem("invested_simulation_leaderboard", JSON.stringify([null,{id:'bad'},entry('s1')]));
+    expect(getLeaderboard()).toEqual([entry('s1')]);
+    vi.spyOn(Storage.prototype,'getItem').mockImplementation(() => { throw new Error('blocked'); });
     expect(getLeaderboard()).toEqual([]);
   });
   it("adds entries and replaces the same simulation id", () => {
@@ -36,7 +37,7 @@ describe("leaderboard storage", () => {
     expect(addLeaderboardEntry(entry("s2", 20))).toHaveLength(2);
     const replaced = addLeaderboardEntry(entry("s1", 99));
     expect(replaced).toHaveLength(2);
-    expect(replaced.find((e) => e.id === "s1")?.score).toBe(99);
+    expect(replaced.find((e) => e.id === "s1")?.returnPct).toBe(99);
     expect(getLeaderboard()).toHaveLength(2);
   });
 });
