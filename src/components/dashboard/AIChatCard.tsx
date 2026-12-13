@@ -21,7 +21,7 @@ import type { Provenance } from "@/lib/intelligence/envelope";
 import { ChatChartCard } from "./ChatChartCard";
 import { ChatCompareChart } from "./ChatCompareChart";
 import { ChatToolPanel } from "./ChatToolPanel";
-import { ChatToolMenu } from "./ChatToolMenu";
+import { ChatToolMenu, type ChatToolMenuHandle } from "./ChatToolMenu";
 import { toolForPath } from "./chatTools";
 import { openingLine } from "@/lib/copilot/toolKeywords";
 import { ChatRelated } from "./ChatRelated";
@@ -141,6 +141,10 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
     explicitBusy.current = false;
     setExplicitBusy(false);
   }
+  const menuRef = useRef<ChatToolMenuHandle>(null);
+  const [toolQuery, setToolQuery] = useState<string | null>(null);
+  const slashQuery = question.startsWith("/") ? question.slice(1) : null;
+  const closeTools = () => { setToolQuery(null); setQuestion((q) => q.startsWith("/") ? "" : q); };
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [fileBusy, setFileBusy] = useState(false);
@@ -281,7 +285,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
   const exportable = () => messages.filter((m) => m.text).map((m) => ({ role: m.role, text: m.text }));
   function exportCsv() { downloadText("invested-chat.csv", "text/csv;charset=utf-8", toCsv(exportable(), language === "he" ? "he" : "en")); }
   function exportPdf() { const he = language === "he"; printHtml(toPrintHtml(exportable(), he ? "he" : "en", he ? "שיחה עם InvestED+" : "InvestED+ conversation", he ? "יוצא מהמסך. לא ייעוץ השקעות." : "Exported from the screen. Not investment advice.")); }
-  function submit(event: FormEvent) { event.preventDefault(); void send(question); }
+  function submit(event: FormEvent) { event.preventDefault(); if (slashQuery !== null) { menuRef.current?.keyDown("Enter"); return; } closeTools(); void send(question); }
   async function send(raw: string) {
     const text = raw.trim();
     if ((!text && !pendingFile) || isAnalyzing || explicitBusy.current) return;
@@ -768,8 +772,8 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
         )}
         {(pendingFile || fileNote) && <p className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">{pendingFile ? <><Paperclip className="h-3.5 w-3.5" />{pendingFile.name}<button type="button" onClick={() => setPendingFile(null)} className="underline">{t("file_remove")}</button></> : fileNote}</p>}
         <form onSubmit={submit} className="welcome-composer relative flex flex-wrap items-end gap-1 sm:flex-nowrap rounded-[1.75rem] border border-border/60 bg-muted/50 p-2 shadow-[0_8px_30px_-12px_hsl(var(--primary)/0.25)] transition-[border-color,box-shadow] duration-200 focus-within:border-primary/40 focus-within:shadow-[0_0_0_3px_hsl(var(--primary)/0.12),0_8px_30px_-12px_hsl(var(--primary)/0.35)]">
-          <ChatToolMenu query={question.startsWith("/") ? question.slice(1) : null} onPlus={() => { setQuestion("/"); composerRef.current?.focus(); }} onPick={() => setQuestion((q) => (q.startsWith("/") ? "" : q))} onAttach={openFilePicker} level={level} onLevel={changeLevel} onAction={(id) => { if (id === "signout") { clearConversation(); void signOut(); } else { void toggleHistory(); } }} />
-          <textarea ref={composerRef} rows={1} style={{ scrollbarWidth: "none" }} aria-label={t("copilot_input")} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape" && question.startsWith("/")) { setQuestion(""); return; } if (event.key === "Enter" && !event.shiftKey && question.startsWith("/")) { event.preventDefault(); return; } if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={t("copilot_placeholder")} className="order-first max-h-40 min-h-11 w-full min-w-0 basis-full resize-none sm:order-none sm:w-auto sm:flex-1 sm:basis-0 bg-transparent px-2 py-2.5 text-[15px] leading-5 outline-none placeholder:text-muted-foreground/70" />
+          <ChatToolMenu ref={menuRef} query={slashQuery ?? toolQuery} onQuery={slashQuery === null ? setToolQuery : (q) => setQuestion("/" + q)} hasAccount={!!user} onPlus={() => { if (slashQuery !== null || toolQuery !== null) closeTools(); else setToolQuery(""); }} onPick={closeTools} onAttach={openFilePicker} level={level} onLevel={changeLevel} onAction={(id) => { if (id === "signout") { clearConversation(); void signOut(); } else { void toggleHistory(); } }} />
+          <textarea ref={composerRef} rows={1} style={{ scrollbarWidth: "none" }} aria-label={t("copilot_input")} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.nativeEvent.isComposing) return; if (slashQuery !== null && !(event.key === "Enter" && event.shiftKey) && menuRef.current?.keyDown(event.key)) { event.preventDefault(); return; } if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={t("copilot_placeholder")} className="order-first max-h-40 min-h-11 w-full min-w-0 basis-full resize-none sm:order-none sm:w-auto sm:flex-1 sm:basis-0 bg-transparent px-2 py-2.5 text-[15px] leading-5 outline-none placeholder:text-muted-foreground/70" />
           <input ref={fileInput} type="file" accept="image/*,application/pdf" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => { void onFileChosen(e.target.files?.[0]); e.target.value = ""; }} />
           {canSpeak && SpeechCtor && <button type="button" onClick={toggleTalk} aria-pressed={talk} aria-label={t(talk ? "talk_stop" : "talk_start")} title={t(talk ? "talk_stop" : "talk_start")} className={`ms-auto sm:ms-0 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${talk ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}><Volume2 className="h-[18px] w-[18px]" strokeWidth={1.75} /></button>}
           {SpeechCtor && <button type="button" onClick={toggleVoice} aria-pressed={listening} aria-label={t(listening ? "voice_stop" : "voice_start")} title={t(listening ? "voice_stop" : "voice_start")} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${listening ? "animate-pulse bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{listening ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-[18px] w-[18px]" strokeWidth={1.75} />}</button>}

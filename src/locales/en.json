@@ -2456,5 +2456,8 @@
   "calc_currency_selection_note": "Used when a currency is not specified in the prompt or carried forward. No FX conversion.",
   "loan_bis_table": "Read the rate history as a table",
   "loan_bis_month": "Month",
-  "loan_bis_rate": "Policy rate"
+  "loan_bis_rate": "Policy rate",
+  "commands_title": "Find a tool",
+  "commands_no_results": "No tools found. Try a different keyword.",
+  "commands_hint": "Search in Hebrew or English. Use the arrow keys and Enter."
 }
