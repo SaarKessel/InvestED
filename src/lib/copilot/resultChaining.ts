@@ -4,6 +4,11 @@ import type { Provenance } from "@/lib/intelligence/envelope";
 const NUMBER = "(-?\\d{1,12}(?:\\.\\d{1,8})?)";
 const REF = "(?:that result|the (?:previous|last) result)";
 const RULES: [RegExp, string][] = [
+  [new RegExp(`^(?:add ${NUMBER}% to|increase) ${REF}(?: by ${NUMBER}%)?$`, "i"), "pct+"],
+  [new RegExp(`^(?:subtract ${NUMBER}% from|decrease|reduce) ${REF}(?: by ${NUMBER}%)?$`, "i"), "pct-"],
+  [new RegExp(`^(?:הוסף|הוסיפי|הוסיפו|תוסיף|תוסיפי) ${NUMBER}% לתוצאה (?:הקודמת|האחרונה|הזאת)$`, "i"), "pct+"],
+  [new RegExp(`^(?:הפחת|הפחיתי|הפחיתו) ${NUMBER}% מהתוצאה (?:הקודמת|האחרונה|הזאת)$`, "i"), "pct-"],
+
   [new RegExp(`^add ${NUMBER} to ${REF}$`, "i"), "+"],
   [new RegExp(`^subtract ${NUMBER} from ${REF}$`, "i"), "-"],
   [new RegExp(`^multiply ${REF} by ${NUMBER}$`, "i"), "*"],
@@ -15,7 +20,14 @@ const RULES: [RegExp, string][] = [
 ];
 export function parseResultOperation(raw: string) {
   const text = raw.trim().replace(/[!?؟.]+$/, "").replace(/^(?:then|ואז)\s+/i, "").replace(/\s+/g, " ");
-  for (const [rule, operator] of RULES) { const m = rule.exec(text); if (m) return { operator, operand: m[1] }; }
+  for (const [rule, operator] of RULES) {
+    const m = rule.exec(text);
+    if (m) {
+      const operand = operator.startsWith("pct") ? (m[2] ?? m[1]) : m[1];
+      if (!operand) return null;
+      return { operator, operand };
+    }
+  }
   return null;
 }
 
@@ -37,5 +49,7 @@ export function calculateWithPrior(prior: number | null, text: string): MathDesk
   // Do not silently round a source the parser cannot represent (e.g. scientific notation).
   const exact = String(prior);
   if (!/^-?\d+(?:\.\d+)?$/.test(exact)) return null;
+  if (op.operator === "pct+") return runMathDesk(`(${exact}) + (${exact}) * (${op.operand} / 100)`);
+  if (op.operator === "pct-") return runMathDesk(`(${exact}) - (${exact}) * (${op.operand} / 100)`);
   return runMathDesk(`(${exact}) ${op.operator} (${op.operand})`);
 }

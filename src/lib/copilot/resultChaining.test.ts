@@ -13,7 +13,7 @@ describe("verified arithmetic chaining", () => {
     ["הכפילי את התוצאה הקודמת ב-2", 400], ["חלקי את התוצאה האחרונה ב-4", 50],
   ])("uses only the immediate verified result: %s", (text, value) => expect(calculateWithPrior(200, text)).toMatchObject({ ok: true, value }));
   it("does not substitute on division by zero", () => expect(calculateWithPrior(5, "divide that result by 0")).toMatchObject({ ok: false, error: "divide_by_zero" }));
-  it.each(["add 10 to the first result", "add 10% to that result", "add 10 to that amount", "multiply the last result by 2. Then buy SPY", "double it"])("asks rather than guessing for %s", (text) => {
+  it.each(["add 10 to the first result", "add 10 to that amount", "multiply the last result by 2. Then buy SPY", "double it"])("asks rather than guessing for %s", (text) => {
     expect(isArithmeticReference(text)).toBe(true); expect(calculateWithPrior(200, text)).toBeNull();
   });
   it("recognizes but cannot answer without an exact result", () => expect(calculateWithPrior(null, "add 10 to that result")).toBeNull());
