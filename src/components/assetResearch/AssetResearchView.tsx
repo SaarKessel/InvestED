@@ -10,6 +10,7 @@ import { InvestmentDebateSection } from "./InvestmentDebateSection";
 import { ScenarioBriefSection } from "./ScenarioBriefSection";
 import { PersonaLensSection } from "./PersonaLensSection";
 import { ResearchCompanyNews } from "./ResearchCompanyNews";
+import { ResearchComparison } from "./ResearchComparison";
 import { ResearchHistoryChart } from "./ResearchHistoryChart";
 
 const unavailable = (language: string) => language === "he" ? "הנתונים אינם זמינים" : "Data unavailable";
@@ -25,6 +26,7 @@ export function AssetResearchView() {
   const [query, setQuery] = useState(initialSymbol ?? "NVDA"); const [research, setResearch] = useState<AssetResearch | null>(null);
   const [loading, setLoading] = useState(false); const [error, setError] = useState(false);
   const [ai, setAi] = useState<{ status: "idle" | "loading" | "ready" | "error"; text?: string }>({ status: "idle" });
+  const [comparing, setComparing] = useState(false);
   const revision = useRef(0);
   const pendingAsk = useRef<number | null>(null);
   useEffect(() => () => { revision.current += 1; }, []);
@@ -34,7 +36,7 @@ export function AssetResearchView() {
     const requested = query.trim();
     if (!requested) return;
     const id = ++revision.current;
-    setLoading(true); setError(false); setResearch(null); setAi({ status: "idle" });
+    setLoading(true); setError(false); setResearch(null); setComparing(false); setAi({ status: "idle" });
     try {
       const result = await researchAsset(requested, { fetchAsset: fetchMarketAssetBySymbol });
       if (id !== revision.current) return;
@@ -84,7 +86,7 @@ export function AssetResearchView() {
       <ScenarioBriefSection key={research.symbol} research={research} />
       <PersonaLensSection key={`lens-${research.symbol}`} research={research} />
       <InvestmentDebateSection key={`debate-${research.symbol}`} research={research} />
-      <section className="rounded-2xl border border-primary/20 bg-primary/5 p-5"><h3 className="flex items-center gap-2 font-bold"><Bot className="h-5 w-5" />{t("research_ai")}</h3><p className="mt-2 text-sm text-muted-foreground">{t("research_ai_boundary")}</p><div className="mt-4 flex flex-wrap gap-3"><button type="button" onClick={ask} disabled={ai.status === "loading"} className="rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground disabled:opacity-50">{t("research_ask")}</button><button onClick={() => setQuery(`${research.symbol} vs `)} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 font-bold"><GitCompareArrows className="h-4 w-4" />{t("research_compare")}</button></div><div role="status" data-testid="research-copilot-status">{ai.status === "loading" && <p className="mt-4 text-sm text-muted-foreground">{t("research_ai_loading")}</p>}{ai.status === "error" && <p className="mt-4 text-sm text-muted-foreground">{t("research_ai_error")}</p>}{ai.status === "ready" && <p className="mt-4 rounded-xl bg-background p-4 text-sm leading-7" dir={language === "he" ? "rtl" : "ltr"}>{ai.text}</p>}</div></section>
+      <section className="rounded-2xl border border-primary/20 bg-primary/5 p-5"><h3 className="flex items-center gap-2 font-bold"><Bot className="h-5 w-5" />{t("research_ai")}</h3><p className="mt-2 text-sm text-muted-foreground">{t("research_ai_boundary")}</p><div className="mt-4 flex flex-wrap gap-3"><button type="button" onClick={ask} disabled={ai.status === "loading"} className="rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground disabled:opacity-50">{t("research_ask")}</button><button type="button" aria-expanded={comparing} onClick={() => setComparing(value => !value)} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2 font-bold"><GitCompareArrows className="h-4 w-4" />{t("research_compare")}</button></div>{comparing && <ResearchComparison primary={research} />}<div role="status" data-testid="research-copilot-status">{ai.status === "loading" && <p className="mt-4 text-sm text-muted-foreground">{t("research_ai_loading")}</p>}{ai.status === "error" && <p className="mt-4 text-sm text-muted-foreground">{t("research_ai_error")}</p>}{ai.status === "ready" && <p className="mt-4 rounded-xl bg-background p-4 text-sm leading-7" dir={language === "he" ? "rtl" : "ltr"}>{ai.text}</p>}</div></section>
     </>}
   </div>;
 }

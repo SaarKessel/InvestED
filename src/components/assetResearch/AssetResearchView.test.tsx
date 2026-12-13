@@ -69,6 +69,34 @@ describe("Asset Research request lifecycle", () => {
     expect(host.textContent).toContain("Explanation");
     expect(ask).toHaveBeenCalledTimes(2);
   });
+  it("compares a second asset without refetching the first or inventing absent figures", async () => {
+    quote.mockImplementation(async (symbol: string) => symbol === "MSFT"
+      ? { ...asset(symbol), price: 200, currency: "USD", dataSource: "yahoo_finance", freshness: "recent", isMock: false, timestamp: "2026-12-11T21:00:00Z" }
+      : { ...asset(symbol), price: 100, currency: "ILS" });
+    mount(); await search("AAPL"); await click("Compare another asset");
+    const panel = host.querySelector("[data-testid=research-comparison]")!;
+    const input = panel.querySelector("input")!;
+    async function compare(value: string) {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await click("Compare");
+    }
+    await compare("Apple");
+    expect(panel.textContent).toContain("Choose a different asset");
+    expect(quote).toHaveBeenCalledTimes(1);
+    await compare("MSFT");
+    const table = panel.querySelector("table")!;
+    expect(table.textContent).toContain("AAPLMSFT");
+    expect(table.textContent).toContain("100.00 ILS");
+    expect(table.textContent).toContain("200.00 USD");
+    expect(table.textContent).toContain("Unavailable");
+    expect(table.textContent).toContain("Yahoo Finance");
+    expect(quote.mock.calls.map(([symbol]) => symbol)).toEqual(["AAPL", "MSFT"]);
+    await search("NVDA");
+    expect(host.querySelector("[data-testid=research-comparison]")).toBeNull();
+  });
   it("uses a Hebrew question when the Research UI is Hebrew", async () => {
     ask.mockResolvedValue({ response: { text: "תשובה" } });
     mount("he"); await search("AAPL"); await click("שאל את ה-Copilot");
