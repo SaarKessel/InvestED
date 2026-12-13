@@ -56,3 +56,13 @@ it("switches the signed-out entry between Hebrew and English without exposing wo
   expect(document.documentElement.dir).toBe("ltr");
   expect(switcher.textContent).toBe("HE");
 });
+
+
+it("removes the product logo on the home screen but keeps its return link in a tool", () => {
+  mount();
+  expect(el.querySelector("[data-home=true] .orbit-brand")).toBeNull();
+  act(() => root.unmount());
+  root = createRoot(el);
+  mount("/research");
+  expect(el.querySelector(".orbit-brand")?.getAttribute("href")).toBe("/");
+});

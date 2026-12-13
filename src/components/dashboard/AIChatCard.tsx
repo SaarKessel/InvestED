@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { learningPrompt } from "@/lib/learningPrompt";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { isCareerLaunchRequest } from "@/lib/career/chatRoute";
-import { OrbitArtwork } from "./OrbitArtwork";
+import { CopilotMark } from "./CopilotMark";
 import { Check, Clipboard, Mic, Square, RotateCcw, Volume2, VolumeX, ArrowUp, Paperclip } from "lucide-react";
 import { useLanguage, LanguageOverride } from "@/context/languageContext";
 import { ChatAssetCards } from "./ChatAssetCards";
@@ -769,6 +769,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
               : <ChatAssetCards assets={assets} />}
     </>);
   };
+  const home = location.pathname === "/";
   const started = messages.length > 0 || (!workstation && toolOpen);
   const panelSymbols = panelOpen ? (messages[panelIndex].response?.assets ?? []).map((a) => a.symbol) : [];
   return (
@@ -776,15 +777,10 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
     {panelOpen && <ChatSidePanel symbols={panelSymbols} onClose={() => setDismissedPanel(panelIndex)}>{visuals(messages[panelIndex])}</ChatSidePanel>}
     <div data-orbit-chat={toolOpen ? "tool" : started ? "active" : "idle"} dir={language === "he" ? "rtl" : "ltr"} className={`mx-auto flex w-full ${toolOpen ? "max-w-5xl" : "max-w-3xl"} flex-col ${started ? "min-h-[calc(100vh-9rem)]" : "min-h-[calc(100vh-14rem)]"}`}>
       {!started && (
-        <section className="orbit-hero">
-          <OrbitArtwork />
-          <div className="orbit-hero-copy">
-            <span className="orbit-kicker"><i aria-hidden="true" />{language === "he" ? "מעבדת ההשקעות" : "The investing lab"}</span>
-            <h1>{language === "he" ? "מה נחקור היום?" : "What will you explore?"}</h1>
-            <p>{language === "he" ? "שאלו על חברה, בדקו את המספרים ותרגלו השקעות בלי לסכן כסף אמיתי." : "Ask about a company, check the numbers, or practice investing without risking real money."}</p>
-          </div>
-          <span className="orbit-caption" aria-hidden="true">{language === "he" ? "תחנת מחקר" : "Research station"}</span>
-        </section>
+        <div className="orbit-welcome-mark">
+          <CopilotMark />
+          <h1 className="sr-only">{language === "he" ? "עוזר המחקר שלכם" : "Your research copilot"}</h1>
+        </div>
       )}
       {user && <ChatSidebar open={historyOpen} onClose={() => setHistoryOpen(false)} onNew={clearConversation}
         conversations={conversations} onOpenConversation={(id) => void openConversation(id)} onDeleteConversation={(id) => void removeConversation(id)}
@@ -800,7 +796,7 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
         {messages.map((message, index) => {
           const response = message.response;
           return <div key={index} data-orbit-message={message.role} className={message.role === "user" ? "ms-auto w-fit max-w-[85%] rounded-3xl bg-[hsl(221_83%_44%)] px-4 py-2.5 text-sm leading-6 text-white [&_p]:text-white" : "group flex gap-3 text-sm leading-7"}>
-            {message.role === "copilot" && <img src="/copilot-avatar-blue.png" alt="" width="36" height="36" className="mt-0.5 h-9 w-9 shrink-0 rounded-xl object-cover ring-1 ring-primary/30" />}
+            {message.role === "copilot" && <CopilotMark compact />}
             <div className="min-w-0 flex-1">
             {message.role === "copilot" && message.response ? <ChatLinkedText text={message.text} onAsk={(q) => void send(q)} /> : <p dir={/[א-ת]/.test(message.text) ? "rtl" : "ltr"} className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.text}</p>}
             {message.siteCaps && <ChatSiteLaunch capabilities={message.siteCaps} />}
@@ -826,14 +822,8 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
       </div>
       {talk && <VoiceOrb accent={(() => { const last = [...messages].reverse().find((m) => m.role === "user"); return getAgent(last?.agent?.id ?? pickedAgent)?.color ?? null; })()} state={speakingIdx !== null ? "speaking" : isAnalyzing ? "thinking" : listening ? "listening" : (voiceError || speechNote || !SpeechCtor) ? "error" : "idle"} onClose={toggleTalk} onTapOrb={() => { if (speakingIdx !== null) { stopSpeaking(); setSpeakingIdx(null); } else toggleVoice(); }} onStopSpeech={() => { stopSpeaking(); setSpeakingIdx(null); }} speechLang={orbLang} onLang={changeVoiceLang} heard={heard} reply={(() => { const last = [...messages].reverse().find((m) => m.role === "copilot"); return last ? cleanForSpeech(last.text).slice(0, 280) : ""; })()} note={dotNeedsSignIn ? t("dot_signin_note") : speechNote === "no_voice" ? t("speak_no_voice") : speechNote === "unsupported" ? t("speak_unsupported") : voiceNote} code={voiceError ? voiceCode : null} trace={voiceError ? voiceTrace : undefined} />}
       {(user || guest) && dotOpen && <DotLive ctx={{ navigate, setLanguage: (l) => setLanguage(l), setTheme: (th) => setTheme(th), askCopilot: async (q) => (await askCopilot(q)).response.text }} onClose={() => setDotOpen(false)} onFallback={(reason) => { setDotOpen(false); setDotNeedsSignIn(reason === "sign_in_required"); if ((canSpeak || SpeechCtor) && !talkRef.current) toggleTalk(); }} />}
-      {!user && !guest && !authLoading && <><ChatAuthGate /><GateShowcase /></>}
+      {!user && !guest && !authLoading && <><ChatAuthGate />{!home && <GateShowcase />}</>}
       {(user || guest) && <div className={started && !toolOpen ? "orbit-dock sticky bottom-0 bg-background/90 pb-3 pt-2 backdrop-blur" : "orbit-dock"}>
-        {guest && !user && (
-          <p className="mb-2 text-center text-[11px] text-muted-foreground" data-testid="guest-banner">
-            {t("auth_guest_active")}{" "}
-            <button type="button" onClick={exitGuest} className="font-semibold text-primary hover:underline">{t("auth_guest_signin")}</button>
-          </p>
-        )}
         {consentAsk && !consented && (
           <div role="alertdialog" aria-label={t("file_consent_title")} className="mb-2 rounded-2xl border border-border bg-muted/50 p-3 text-xs leading-5" data-testid="file-consent">
             <p className="font-semibold">{t("file_consent_title")}</p>
@@ -855,13 +845,19 @@ export function AIChatCard({ workstation = false }: { workstation?: boolean } = 
         </div>}
         <form onSubmit={submit} className="welcome-composer relative flex flex-wrap items-end gap-1 sm:flex-nowrap rounded-[1.75rem] border border-border/60 bg-muted/50 p-2 shadow-[0_8px_30px_-12px_hsl(var(--primary)/0.25)] transition-[border-color,box-shadow] duration-200 focus-within:border-primary/40 focus-within:shadow-[0_0_0_3px_hsl(var(--primary)/0.12),0_8px_30px_-12px_hsl(var(--primary)/0.35)]">
           <ChatToolMenu ref={menuRef} query={slashQuery ?? toolQuery} onQuery={slashQuery === null ? setToolQuery : (q) => setQuestion("/" + q)} hasAccount={!!user} onPlus={() => { if (slashQuery !== null || toolQuery !== null) closeTools(); else setToolQuery(""); }} onPick={closeTools} onAttach={openFilePicker} level={level} onLevel={changeLevel} onAction={(id) => { if (id === "signout") { ownerEpoch.current++; clearConversation(); setHistoryOpen(false); setConversations([]); void signOut(); } else { void toggleHistory(); } }} />
-          <textarea ref={composerRef} rows={1} style={{ scrollbarWidth: "none" }} aria-label={t("copilot_input")} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.nativeEvent.isComposing) return; if (slashQuery !== null && !(event.key === "Enter" && event.shiftKey) && menuRef.current?.keyDown(event.key)) { event.preventDefault(); return; } if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={t("copilot_placeholder")} className="order-first max-h-40 min-h-11 w-full min-w-0 basis-full resize-none sm:order-none sm:w-auto sm:flex-1 sm:basis-0 bg-transparent px-2 py-2.5 text-[15px] leading-5 outline-none placeholder:text-muted-foreground/70" />
+          <textarea ref={composerRef} rows={1} style={{ scrollbarWidth: "none" }} aria-label={home && !started ? (language === "he" ? "שאלו את הבוט" : "Ask the copilot") : t("copilot_input")} value={question} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.nativeEvent.isComposing) return; if (slashQuery !== null && !(event.key === "Enter" && event.shiftKey) && menuRef.current?.keyDown(event.key)) { event.preventDefault(); return; } if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={home && !started ? (language === "he" ? "מה תרצו לחקור?" : "What would you like to explore?") : t("copilot_placeholder")} className="order-first max-h-40 min-h-11 w-full min-w-0 basis-full resize-none sm:order-none sm:w-auto sm:flex-1 sm:basis-0 bg-transparent px-2 py-2.5 text-[15px] leading-5 outline-none placeholder:text-muted-foreground/70" />
           <input ref={fileInput} type="file" accept="image/*,application/pdf" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => { void onFileChosen(e.target.files?.[0]); e.target.value = ""; }} />
           {canSpeak && SpeechCtor && <button type="button" onClick={toggleTalk} aria-pressed={talk} aria-label={t(talk ? "talk_stop" : "talk_start")} title={t(talk ? "talk_stop" : "talk_start")} className={`ms-auto sm:ms-0 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${talk ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}><Volume2 className="h-[18px] w-[18px]" strokeWidth={1.75} /></button>}
           {SpeechCtor && <button type="button" onClick={toggleVoice} aria-pressed={listening} aria-label={t(listening ? "voice_stop" : "voice_start")} title={t(listening ? "voice_stop" : "voice_start")} className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${listening ? "animate-pulse bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}>{listening ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-[18px] w-[18px]" strokeWidth={1.75} />}</button>}
           <button type="button" onClick={() => setDotOpen(true)} aria-label={t("orb_open")} title={t("orb_open")} data-testid="chat-dot" className="chat-dot"><span className="orb-core orb-idle" aria-hidden="true"><i className="orb-blob b1" /><i className="orb-blob b2" /><i className="orb-blob b3" /></span></button>
           <button type="submit" disabled={(!question.trim() && !pendingFile) || isAnalyzing || fileBusy || isExplicitBusy} aria-label={t("copilot_send")} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-all duration-150 hover:brightness-110 active:scale-95 disabled:bg-muted-foreground/20 disabled:text-muted-foreground disabled:shadow-none">{isAnalyzing ? <Loader variant="arc" size={16} label={null} className="shrink-0" /> : <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.25} />}</button>
         </form>
+        {guest && !user && (
+          <p className="text-center text-[11px] text-muted-foreground mt-2" data-testid="guest-banner">
+            {t("auth_guest_active")}{" "}
+            <button type="button" onClick={exitGuest} className="font-semibold text-primary hover:underline">{t("auth_guest_signin")}</button>
+          </p>
+        )}
         <p className="mt-3 truncate text-center text-[11px] text-muted-foreground" aria-live="polite">{speechNote === "no_voice" ? t("speak_no_voice") : speechNote === "unsupported" ? t("speak_unsupported") : voiceError ? voiceNote : listening ? t("voice_listening") : t("disclaimer_one_line")}</p>
         <p className="mt-1 truncate text-center text-[10px] leading-4 text-muted-foreground/80">{t("legal_line_credit")}</p>
       </div>}

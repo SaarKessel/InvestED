@@ -20,20 +20,6 @@
 .orbit-nav a:hover, .orbit-nav a[aria-current] {background:#e7e9fb; color:#3727ad;}
 .orbit-shell .orbit-language {border:1px solid #d0d6ef; color:#3628a5;}
 .orbit-main {display:flex; flex:1; flex-direction:column; padding:clamp(16px,2.8vw,36px) clamp(14px,4vw,44px) 18px;}
-.orbit-hero {display:grid; position:relative; isolation:isolate; align-items:center; min-height:300px; overflow:hidden; margin:0 0 22px; border-radius:26px; border:1px solid #353c78; background:radial-gradient(ellipse at 80% 30%, #202b74 0, transparent 47%), linear-gradient(128deg, #111634 0%, #151d48 63%, #211748 100%); box-shadow:0 26px 60px -40px #263486;}
-.orbit-hero::after {content:""; position:absolute; pointer-events:none; bottom:0; inset-inline:7%; height:1px; background:linear-gradient(90deg,transparent,#7468f6,#62c7df,transparent);}
-.orbit-hero-copy {position:relative; z-index:1; max-width:58%; padding:38px 0 40px; margin-inline-start:clamp(22px,5vw,44px);}
-.orbit-kicker {display:inline-flex; align-items:center; gap:7px; padding:4px 10px; border:1px solid #4956a0; border-radius:15px; font-size:.69rem; text-transform:uppercase; letter-spacing:.12em; font-weight:700; color:#d5e3ff; background:#242a57;}
-[dir="rtl"] .orbit-kicker {letter-spacing:0;}
-.orbit-kicker i {width:6px; height:6px; border-radius:50%; background:#79f9e7; box-shadow:0 0 12px #7df6e9;}
-.orbit-hero h1 {margin:16px 0 10px; font-size:clamp(2.15rem,4.4vw,3.65rem); line-height:1.05; font-weight:900; color:#fff; letter-spacing:-.045em; text-wrap:balance;}
-[dir="rtl"] .orbit-hero h1 {letter-spacing:-.015em;}
-.orbit-hero p {max-width:34ch; color:#d2dcff; font-size:clamp(.9rem,2vw,1.02rem); line-height:1.55;}
-.orbit-art {position:absolute; inset-inline-end:-16px; top:0; width:65%; height:100%; opacity:.9;}
-[dir="rtl"] .orbit-art {transform:scaleX(-1);}
-.orbit-caption {position:absolute; inset-inline-end:22px; bottom:14px; color:#aabaf4; font:600 9px/1.2 monospace; letter-spacing:.15em;}
-.orbit-shell[data-surface="entry"] .orbit-main {padding-block-end:42px;}
-.orbit-shell[data-surface="entry"] .orbit-hero {margin-top:0;}
 .orbit-shell[data-surface="entry"] form:has(input[type="email"]) {background:#fff; border-color:#cbd2ef; border-radius:22px; box-shadow:0 22px 44px -32px #293378;}
 .orbit-shell .fx-tile {background:#f9faff; border-color:#d6dcf2;}
 .orbit-shell .fx-tile-icon {background:#ececff;color:#4332b7;}
@@ -57,28 +43,42 @@
   .orbit-nav {order:3; width:100%; justify-content:flex-start; gap:1px; padding-block-end:2px; overflow-x:auto; scrollbar-width:thin;}
   .orbit-nav a {padding-inline:10px; font-size:.78rem;}
   .orbit-shell .orbit-language {margin-inline-start:auto; padding-inline:10px;}
-  .orbit-hero {min-height:260px; border-radius:20px; margin-bottom:15px;}
-  .orbit-hero-copy {max-width:74%; padding-block:28px; margin-inline-start:20px;}
-  .orbit-art {width:91%; inset-inline-end:-32%; opacity:.48;}
-  .orbit-caption {font-size:8px; bottom:10px; inset-inline-end:11px;}
   .orbit-shell .chat-tool-panel {border-radius:16px;}
 }
 @media (prefers-reduced-motion:reduce) { .orbit-shell *, .orbit-shell *::before, .orbit-shell *::after {scroll-behavior:auto !important; animation-duration:.001ms !important; transition-duration:.001ms !important;} }
-@media (forced-colors:active) { .orbit-art, .orbit-shell::before, .orbit-caption {display:none;} .orbit-hero, .orbit-panel-heading {background:Canvas !important; border:1px solid CanvasText;} .orbit-hero h1,.orbit-hero p,.orbit-kicker,.orbit-panel-heading p,.orbit-panel-heading button {color:CanvasText;} }
-/* Keep the first prompt and guest option well above the mobile fold. */
-.orbit-shell [data-orbit-chat="idle"] {min-height:0;}
-.orbit-shell[data-surface="work"] [data-orbit-chat="idle"] {margin-block-start:clamp(24px,7vh,74px);}
-.orbit-hero p {text-shadow:0 1px 14px #111634;}
-@media (min-width:900px) {
-  .orbit-shell[data-surface="entry"] [data-orbit-chat="idle"] {display:grid; grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr); align-items:stretch; gap:24px; max-width:1100px;}
-  .orbit-shell[data-surface="entry"] .orbit-hero {margin:0; min-height:375px;}
-  .orbit-shell[data-surface="entry"] form:has(input[type="email"]) {align-self:stretch; width:100%; max-width:none; padding:28px;}
-  .orbit-shell[data-surface="entry"] .fx-showcase {grid-column:1/-1; margin-top:10px;max-width:none;}
-  .orbit-shell[data-surface="entry"] [data-orbit-thread] {display:none;}
+@media (forced-colors:active) {
+  .orbit-shell::before {display:none;}
+  .orbit-panel-heading {background:Canvas !important;border:1px solid CanvasText;}
+  .orbit-panel-heading p,.orbit-panel-heading button {color:CanvasText;}
 }
+.orbit-shell [data-orbit-chat="idle"] {min-height:0;}
+.orbit-shell[data-surface="entry"] .orbit-main {padding-block-end:32px;}
+.orbit-welcome-mark {display:grid;place-items:center;margin-block:clamp(22px,7vh,72px) 12px;}
+.copilot-mark {width:clamp(170px,25vw,228px);height:auto;filter:drop-shadow(0 12px 24px #345d9b26);}
+.copilot-avatar {width:36px;height:36px;flex:none;margin-block-start:2px;padding:2px;border:1px solid #cfdaee;border-radius:11px;background:#f2f6ff;}
+.orbit-shell[data-home] {
+  background:radial-gradient(ellipse 40% 42% at 50% 31%,#e8edf9,transparent 95%),#f8f9fc;
+}
+.orbit-shell[data-home]::before {display:none;}
+.orbit-shell[data-home] .orbit-header {background:transparent;border:0;}
+.orbit-shell[data-home] .orbit-header-inner {display:grid;grid-template-columns:1fr auto 1fr;gap:8px;min-height:60px;}
+.orbit-shell[data-home] .orbit-nav {grid-column:2;white-space:nowrap;}
+.orbit-shell[data-home] .orbit-language {grid-column:3;grid-row:1;justify-self:end;border-color:transparent;background:transparent;}
+.orbit-shell[data-home] .orbit-language:hover {background:#edf0f8;}
+.orbit-shell[data-home] [data-orbit-chat="idle"] {max-width:40rem;}
+.orbit-shell[data-home][data-surface="entry"] .orbit-welcome-mark {margin-block:clamp(2px,2vh,24px) 12px;}
+.orbit-shell[data-home][data-surface="entry"] .copilot-mark {width:clamp(110px,14vw,152px);}
+.orbit-shell[data-home] .welcome-composer {border-color:#c9d4e8;box-shadow:0 14px 34px -24px #233a7a75;}
+.orbit-shell[data-home] .welcome-composer:focus-within {border-color:#625bc0;box-shadow:0 0 0 3px #655ac92b;}
+.orbit-shell[data-home] .welcome-composer textarea::placeholder {color:#586484;}
+.orbit-shell[data-home] .chat-dot {width:2.25rem;height:2.25rem;margin:2px;opacity:.76;}
 @media (max-width:680px) {
-  .orbit-shell[data-surface="work"] [data-orbit-chat="idle"] {margin-block-start:clamp(14px,5vh,48px);}
-  .orbit-shell[data-surface="entry"] .orbit-hero {min-height:210px;}
+  .orbit-shell[data-home] {background:radial-gradient(ellipse 75% 36% at 50% 27%,#e9eef9,transparent 100%),#f8f9fc;}
+  .orbit-shell[data-home] .orbit-header-inner {display:flex;justify-content:space-between;flex-wrap:nowrap;gap:2px;padding-inline:12px;}
+  .orbit-shell[data-home] .orbit-nav {order:0;width:auto;overflow:visible;padding:0;}
+  .orbit-shell[data-home] .orbit-nav a {padding-inline:6px;font-size:.71rem;}
+  .orbit-shell[data-home] .orbit-language {margin-inline-start:auto;padding-inline:6px;flex-shrink:0;}
+  .orbit-welcome-mark {margin-block:clamp(22px,7.5vh,70px) 8px;}
 }
 /* Tool content and the composer have separate spaces. Focus scrolls inside the tool, not under the dock. */
 .orbit-shell [data-orbit-chat="tool"] {min-height:0;}
@@ -111,10 +111,13 @@
 .orbit-shell .dashboard-command-tile:hover {background:#ececff;border-color:#7770cd;}
 .orbit-shell .dashboard-command-tile span {background:#ebe9ff;border-color:#d4cdf6;}
 .orbit-shell [data-orbit-profile] {border-color:#bfcaee;}
-.orbit-caption:lang(he) {letter-spacing:0;font-family:inherit;font-size:10px;}
 @media (forced-colors:active) {
   .orbit-module-intro {background:Canvas;color:CanvasText;border-color:CanvasText;}
   .orbit-module-intro::before {display:none;}
   .orbit-module-intro h1,.orbit-module-intro p,.orbit-module-intro .rounded-full {color:CanvasText;}
   .orbit-price-plot {--orbit-chart-line:CanvasText;--orbit-chart-fill:Canvas;}
+}
+
+@media (forced-colors:active) {
+  .copilot-mark,.copilot-avatar {forced-color-adjust:none;}
 }
