@@ -33,7 +33,7 @@ export function parseCompanyAsk(text: string, contextSymbol: string | null = nul
 export interface QuoteResult { symbol: string; name: string; price: number; currency: string | null; changePercent: number | null; timestamp: string | null; freshness: string; dataSource: string | null }
 export async function loadQuote(symbol: string, fetcher: typeof fetch = fetch): Promise<QuoteResult | null> {
   try {
-  const r = await fetcher(`/api/market-quote?symbols=${encodeURIComponent(symbol)}&range=3mo`);
+  const r = await fetcher(`/api/market-quote?symbols=${encodeURIComponent(symbol)}&view=quote`);
   if (!r.ok) return null;
   const j = (await r.json()) as { assets?: Record<string, unknown>[] };
   const a = j.assets?.[0];

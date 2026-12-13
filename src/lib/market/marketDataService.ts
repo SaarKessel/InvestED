@@ -42,7 +42,7 @@ export interface MarketDataServiceConfig {
 }
 
 export interface MarketDataService {
-  getAsset(symbolInput: string, options?: { range?: HistoryRange }): Promise<MarketAsset>;
+  getAsset(symbolInput: string, options?: { range?: HistoryRange; includeHistory?: boolean }): Promise<MarketAsset>;
 }
 
 export function createMarketDataService(config: MarketDataServiceConfig): MarketDataService {
@@ -64,12 +64,16 @@ export function createMarketDataService(config: MarketDataServiceConfig): Market
         config.quoteCache.set(symbol, cached);
       }
 
-      const historyKey = `${symbol}:${range}`;
-      let history = config.historyCache.get(historyKey);
-      if (!history) {
-        const routed = await config.router.getHistory(symbol, range);
-        history = routed.value;
-        config.historyCache.set(historyKey, history);
+      let history: CandleDatum[] = [];
+      if (options.includeHistory !== false) {
+        const historyKey = `${symbol}:${range}`;
+        const cachedHistory = config.historyCache.get(historyKey);
+        if (cachedHistory) history = cachedHistory;
+        else {
+          const routed = await config.router.getHistory(symbol, range);
+          history = routed.value;
+          config.historyCache.set(historyKey, history);
+        }
       }
 
       const known = findKnownAsset(symbol);

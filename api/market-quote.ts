@@ -21,6 +21,7 @@
 //
 // Usage: GET /api/market-quote?symbols=VOO,AAPL&range=3mo
 //   range: 3mo (default, daily) | 1y (daily) | 5y (daily, ~1,250 bars) | 10y (MONTHLY bars)
+//   view: omit for quote + history; quote for a timestamped quote without history
 // ---------------------------------------------------------------------------
 
 import type { CandleDatum, MarketAsset } from "../src/types/index.js";
@@ -125,6 +126,12 @@ export default async function handler(req: MarketQuoteRequest, res: MarketQuoteR
     return;
   }
 
+  const view = req.query?.view;
+  if (view !== undefined && view !== "quote") {
+    res.status(400).json({ error: "unsupported_view" });
+    return;
+  }
+  const includeHistory = view !== "quote";
   const rangeParam = req.query?.range;
   const rangeRaw = Array.isArray(rangeParam) ? rangeParam[0] : rangeParam;
   const range = rangeRaw === undefined ? "3mo" : rangeRaw;
@@ -152,22 +159,24 @@ export default async function handler(req: MarketQuoteRequest, res: MarketQuoteR
   const service = buildService(yahooOnly);
   const validatedRange=range;
 
+  const failureKey = (symbol: string) => includeHistory ? `${symbol}:${range}` : `${symbol}:quote`;
+
   // Per-symbol isolation: one bad symbol never fails the whole batch.
   async function readSymbol(symbol:string):Promise<MarketAsset|UnavailableAsset>{
       if(yahooOnly){
-        const failed=yahooUnavailableCache.get(symbol);if(failed)return failed;
+        const failed=yahooUnavailableCache.get(failureKey(symbol));if(failed)return failed;
         if(Date.now()<yahooCooldownUntil)return unavailableAsset(symbol,new AllProvidersUnavailableError([]));
       }
       try {
-        return await service.getAsset(symbol, { range:validatedRange });
+        return await service.getAsset(symbol, { range:validatedRange, includeHistory });
       } catch (error) {
         const failed=unavailableAsset(symbol,error);
-        if(yahooOnly){yahooUnavailableCache.set(symbol,failed);if(error instanceof AllProvidersUnavailableError)yahooCooldownUntil=Date.now()+15*60*1000;}
+        if(yahooOnly){yahooUnavailableCache.set(failureKey(symbol),failed);if(error instanceof AllProvidersUnavailableError)yahooCooldownUntil=Date.now()+15*60*1000;}
         return failed;
       }
   }
   async function readYahoo(symbol:string):Promise<MarketAsset|UnavailableAsset>{
-    const key=`${symbol}:${validatedRange}`;
+    const key=failureKey(symbol);
     const pending=yahooInFlight.get(key);if(pending)return pending;
     const request=readSymbol(symbol);yahooInFlight.set(key,request);
     try{return await request;}finally{yahooInFlight.delete(key);}
