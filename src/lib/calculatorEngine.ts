@@ -419,7 +419,7 @@ const INITIAL_AMOUNT_PATTERNS: RegExp[] = [
     // horizon ahead: "10,000 דולר ב-7% ל-20 שנה", "10000 דולר בעוד 20 שנה".
     // The negative lookahead keeps monthly/yearly contribution phrases in
     // the monthly parser.
-    /(\d[\d,.]*(?:\.\d+)?)\s*(k|m|אלף|מיליון|מליון|thousand|million)?\s*(?=(דולר(?:ים)?|שקל(?:ים)?|ש["״']?ח|₪|usd|dollars?|ils))\3(?!\s*(?:בחודש|לחודש|כל חודש|בשנה|לשנה|per month|a month|every month|each month|monthly))(?=[\s\S]{0,80}(?:שנה|שנים|years?))/i,
+    /(\d[\d,.]*(?:\.\d+)?)\s*(k|m|אלף|מיליון|מליון|thousand|million)?\s*(?=(דולר(?:ים)?|יורו|אירו|שקל(?:ים)?|ש["״']?ח|₪|usd|dollars?|ils))\3(?!\s*(?:בחודש|לחודש|כל חודש|בשנה|לשנה|per month|a month|every month|each month|monthly))(?=[\s\S]{0,80}(?:שנה|שנים|years?))/i,
 
   ];
 
@@ -590,10 +590,10 @@ function detectMonthlyContribution(
 
     /(?<![\d,])(\d+(?:\.\d+)?)\s*(k|m|thousand|million)?\s*(?:shekels?|ils?|nis|₪|usd|eur|gbp|euros?|pounds?|dollars?|\$)?\s*(?:per month|every month|each month|monthly|a month)/i,
 
-    // Hebrew: X שקל בחודש, X לחודש, X כל חודש
-    /(\d[\d,]*(?:\.\d+)?)\s*(?:שקל)?\s*(?:בחודש|לחודש|כל חודש)/i,
+    // Hebrew: X currency בחודש, X לחודש, X כל חודש
+    /(\d[\d,]*(?:\.\d+)?)\s*(?:שקל(?:ים)?|ש["״']?ח|₪|דולר(?:ים)?|יורו|אירו|usd|eur|ils)?\s*(?:בחודש|לחודש|כל חודש)/i,
 
-    /(?<![\d,])(\d+(?:\.\d+)?)\s*(k|m|אלף|מיליון|מליון)\s*(?:שקל)?\s*(?:בחודש|לחודש|כל חודש)/i,
+    /(?<![\d,])(\d+(?:\.\d+)?)\s*(k|m|אלף|מיליון|מליון)\s*(?:שקל(?:ים)?|ש["״']?ח|₪|דולר(?:ים)?|יורו|אירו|usd|eur|ils)?\s*(?:בחודש|לחודש|כל חודש)/i,
   ];
 
   for (const pattern of patterns) {

@@ -29,3 +29,13 @@ describe("plain 'I have X and add Y per month'", () => {
   });
   it("ignores unrelated year talk", () => { expect(runCalcDesk("I have 3 years left on my loan")).toBeNull(); });
 });
+
+it.each([
+  'אשקיע 10000 דולר ואוסיף 100 דולר כל חודש ל-10 שנים בתשואה של 5%',
+  'אשקיע 10000 יורו ואוסיף 100 יורו כל חודש ל-10 שנים בתשואה של 5%',
+])('does not silently drop a Hebrew monthly foreign-currency deposit: %s', prompt => {
+  const result = runCalcDesk(prompt);
+  expect(result?.principal).toBe(10_000);
+  expect(result?.monthly).toBe(100);
+  expect(result?.contributed).toBe(22_000);
+});
