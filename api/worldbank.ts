@@ -7,9 +7,15 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 export default async function handler(req: Req, res: Response) {
   res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate=86400');
   const country = one(req.query?.country), code = one(req.query?.code);
-  if (!COUNTRIES.has(country) || !INDICATORS.has(code)) { res.status(400).json({ error: 'unsupported' }); return; }
+  const countries = country.split(';');
+  const start = one(req.query?.start), end = one(req.query?.end);
+  const dated = Boolean(start || end);
+  const validWindow = !dated || (/^\d{4}$/.test(start) && /^\d{4}$/.test(end) && +start >= 1960 && +end <= new Date().getUTCFullYear() && +end >= +start && +end - +start < 12);
+  if (countries.length > 2 || new Set(countries).size !== countries.length || !countries.every(iso => COUNTRIES.has(iso)) || !INDICATORS.has(code) || !validWindow) { res.status(400).json({ error: 'unsupported' }); return; }
   try {
-    const r = await fetch(`https://api.worldbank.org/v2/country/${country}/indicator/${code}?format=json&mrv=6&per_page=6`, { signal: AbortSignal.timeout(10_000) });
+    const params = new URLSearchParams({format:'json',per_page:dated ? '24' : String(6*countries.length)});
+    if (dated) params.set('date',`${start}:${end}`); else params.set('mrv','6');
+    const r = await fetch(`https://api.worldbank.org/v2/country/${countries.join(';')}/indicator/${code}?${params}`, { signal: AbortSignal.timeout(10_000) });
     if (!r.ok) throw new Error('upstream');
     res.status(200).json(await r.json());
   } catch { res.status(502).json({ error: 'unavailable' }); }

@@ -160,7 +160,7 @@ export function wbSections(level: Level, r: WbResult): DepthSection[] {
   out.push({ id: "wbmeaning", trust: "DATA", title: b("How to read this", "איך לקרוא את זה"), lines: [
     b("Each value is one year. The World Bank publishes with a delay, so the latest year is not this year.", "כל ערך הוא שנה אחת. הבנק העולמי מפרסם באיחור, ולכן השנה האחרונה היא לא השנה הנוכחית."),
     ...(r.indicator === "inflation" ? [concept("inflation")] : []).filter((x): x is Bi => x !== null)] });
-  if (d >= 3 && r.points.length >= 2) {
+  if (d >= 3 && r.points.length >= 2 && !r.comparison) {
     const vals = r.points.map((p) => p.value);
     const avg = vals.reduce((a, v) => a + v, 0) / vals.length;
     const hi = r.points.reduce((a, p) => (p.value > a.value ? p : a)), lo = r.points.reduce((a, p) => (p.value < a.value ? p : a));

@@ -99,8 +99,8 @@ export function planQuestion(text: string, contextSymbol: string | null = null):
     { text: b("No model chose or changed any number.", "אף מודל לא בחר או שינה מספר.") }] };
   const wb = parseWbRequest(text);
   if (wb) return { tools: ["wb"], route: "wb", wb, trace: [
-    { text: b("Recognized a country statistic.", "זיהיתי בקשה לנתון כלכלי של מדינה.") },
-    { text: b("Loaded the yearly values from World Bank open data and showed each with its year. Yearly data arrives with a delay.", "טענתי את הערכים השנתיים מהנתונים הפתוחים של הבנק העולמי והצגתי כל אחד עם שנתו. נתונים שנתיים מגיעים באיחור."), trust: "DATA" },
+    { text: b(wb.compareWith ? "Recognized a request to compare one annual indicator across two economies." : "Recognized a country statistic.", wb.compareWith ? "זיהיתי בקשה להשוואת מדד שנתי אחד בין שני משקים." : "זיהיתי בקשה לנתון כלכלי של מדינה.") },
+    { text: b(wb.compareWith ? "Aligned World Bank observations by year and left missing values blank." : "Loaded the yearly values from World Bank open data and showed each with its year. Yearly data arrives with a delay.", wb.compareWith ? "יישרתי את נתוני הבנק העולמי לפי שנה והשארתי נתונים חסרים ללא השלמה." : "טענתי את הערכים השנתיים מהנתונים הפתוחים של הבנק העולמי והצגתי כל אחד עם שנתו. נתונים שנתיים מגיעים באיחור."), trust: "DATA" },
     { text: b("No model chose or changed any number.", "אף מודל לא בחר או שינה מספר.") }] };
   const calc = runCalcDesk(text);
   if (calc) return { tools: ["calc"], route: "calc", calc, trace: [

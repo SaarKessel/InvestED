@@ -6,7 +6,7 @@
 import { isNegatedAsk } from "./negatedAsk";
 import { isObservedIsoDay } from "./observationDate";
 
-export interface FxRequest { amount: number; from: string; to: string }
+export interface FxRequest { amount: number; from: string; to: string; requestedDate?: string }
 export interface FxResult extends FxRequest { rate: number; date: string; result: number }
 
 const NAMES: [RegExp, string][] = [
@@ -43,10 +43,18 @@ export function unsupportedFxRequest(text: string): boolean {
     && /\b(?:convert|exchange|exchange rate|how many|how much)\b|המר|תמיר|שער|כמה/i.test(text);
 }
 
-/** Only convert one stated amount or give one pair's daily reference rate. No historical or mixed request is treated as today's conversion. */
-export function parseFxRequest(text: string): FxRequest | null {
-  const t = text.trim();
+const EXACT_DATE = /(?:\s+(?:(?:on|as of|for|at)\s+|בתאריך\s+|נכון ל[-־]?\s*|ב[-־]?\s*)?)((?:19|20)\d{2}-\d{2}-\d{2})(?=[.!?؟]*$)/i;
+const CURRENT = /\b(?:latest|current|today|now)\b|עכשיו|היום|כרגע|העדכני|הנוכחי/i;
+/** One stated amount or pair, optionally with one exact ISO calendar day. */
+export function parseFxRequest(text: string, now = new Date()): FxRequest | null {
+  let t = text.trim();
   if (t.length > 120 || isNegatedAsk(t) || !ASK.test(t)) return null;
+  const date = EXACT_DATE.exec(t);
+  if (date) {
+    t = t.slice(0, date.index).trim();
+    if (!isObservedIsoDay(date[1], now) || date[1] < "1999-01-04" || CURRENT.test(t)) return null;
+  }
+  const dated = date ? { requestedDate: date[1] } : {};
   const pair = currencies(t);
   if (pair.length !== 2 || pair[0].code === pair[1].code) return null;
   const [a, b] = pair;
@@ -62,22 +70,30 @@ export function parseFxRequest(text: string): FxRequest | null {
   let from = a.code, to = b.code;
   if (n && [...before.matchAll(/@/g)].length === 1 && /^\s*@/.test(after) && /\bhow (?:many|much)\b/i.test(t)) [from, to] = [to, from];
   else if (n && !/^\s*@/.test(after) && !/@\s*$/.test(before)) return null;
-  if (!n) return { amount: 1, from, to };
+  if (!n) return { amount: 1, from, to, ...dated };
   const unit = n[1]?.toLowerCase();
   const scale = unit === "bn" || unit === "billion" || unit === "מיליארד" ? 1e9 : unit === "m" || unit === "million" || unit === "מיליון" ? 1e6 : unit ? 1e3 : 1;
   const raw = (unit ? n[0].slice(0, -unit.length) : n[0]).trim();
   const digits = /^\d+,\d{1,2}$/.test(raw) ? raw.replace(",", ".") : raw.replace(/[ ,\u00a0\u202f]/g, "");
   const amount = Number(digits) * scale;
-  return Number.isFinite(amount) && amount > 0 ? { amount, from, to } : null;
+  return Number.isFinite(amount) && amount > 0 ? { amount, from, to, ...dated } : null;
 }
 
 export async function loadFx(req: FxRequest, fetcher: typeof fetch = fetch, now = new Date()): Promise<FxResult | null> {
   try {
-    const r = await fetcher(`https://api.frankfurter.dev/v1/latest?base=${req.from}&symbols=${req.to}`, { signal: AbortSignal.timeout(8_000) });
+    if (![req.from, req.to].every(code => NAMES.some(([, supported]) => code === supported)) || req.from === req.to) return null;
+    if (req.requestedDate && (!isObservedIsoDay(req.requestedDate, now) || req.requestedDate < "1999-01-04")) return null;
+    const endpoint = req.requestedDate ?? "latest";
+    const r = await fetcher(`https://api.frankfurter.dev/v1/${endpoint}?base=${req.from}&symbols=${req.to}`, { signal: AbortSignal.timeout(8_000) });
     if (!r.ok) return null;
     const j = (await r.json()) as { base?: string; date?: string; rates?: Record<string, number> };
     const rate = j.rates?.[req.to];
     if (j.base !== req.from || typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0 || !isObservedIsoDay(j.date, now)) return null;
+    if (req.requestedDate) {
+      // Weekends and holidays can resolve to an earlier observation. Never roll forward or silently use an old or current quote.
+      const days = (Date.parse(req.requestedDate) - Date.parse(j.date)) / 86_400_000;
+      if (days < 0 || days > 7) return null;
+    }
     const result = req.amount * rate;
     return Number.isFinite(result) && result > 0 ? { ...req, rate, date: j.date, result } : null;
   } catch { return null; }

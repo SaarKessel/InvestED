@@ -14,7 +14,7 @@ describe("fixed product workflows, FX and country data", () => {
   it.each([
     ["Convert 100 USD to EUR", fx],
     ["כמה זה 100 דולר באירו", fx],
-    ["Convert 100 USD to EUR on 2024-03-01", null],
+    ["Convert 100 USD to EUR on 2024-03-01", { ...fx, requestedDate: "2024-03-01" }],
     ["כמה זה 100 דולר באירו בשנת 2024?", null],
     ["Convert 100 USD to EUR and JPY", null],
     ["What is USD/EUR today?", { amount: 1, from: "USD", to: "EUR" }],
@@ -29,7 +29,7 @@ describe("fixed product workflows, FX and country data", () => {
     { base: "JPY", date: "2026-12-11" }, { base: "USD", date: "2026-12-15" }, { base: "USD", date: "2026-02-30" },
   ])("rejects a mismatched or impossible FX observation %#", async (quote) => expect(await loadFx(fx, response({ ...quote, rates: { EUR: 0.92 } }), now)).toBeNull());
   it("accepts the valid reference result and labels its actual observation date", async () => expect(await loadFx(fx, response({ base: "USD", date: "2026-12-11", rates: { EUR: 0.92 } }), now)).toEqual({ ...fx, date: "2026-12-11", rate: 0.92, result: 92 }));
-  it.each(["Compare inflation in Germany and Japan", "Compare inflation and unemployment in Germany", "Inflation in Germany in 2018", "אינפלציה בגרמניה בשנת 2018"])("never reports a different series as the requested one: %s", (q) => expect(parseWbRequest(q)).toBeNull());
+  it.each(["Compare inflation and unemployment in Germany", "Inflation in Germany in 2099", "אינפלציה בגרמניה בשנת 2099", "Compare inflation in Germany and France"])("never reports a different series as the requested one: %s", (q) => expect(parseWbRequest(q)).toBeNull());
   it("accepts valid WB rows and discards wrong geography, indicator and future rows", async () => {
     const points = await loadWb(wb, response([{}, [row("2024", 3), row("2025", 2), row("2026", 80, "JPN"), row("2023", 81, "DEU", "SL.UEM.TOTL.ZS"), row("2028", 82)]]), now);
     expect(points?.points).toEqual([{ year: "2024", value: 3 }, { year: "2025", value: 2 }]);

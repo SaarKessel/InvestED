@@ -23,6 +23,20 @@ describe("GET /api/worldbank", () => {
     await worldbank({ query: { country: "ISR", code: "EVIL.CODE" } }, res2);
     expect(res2.code).toBe(400);
   });
+  it("uses one bounded World Bank query for a historical pair", async () => {
+    const fetcher = vi.fn(async () => Response.json([{}, []]));
+    vi.stubGlobal("fetch", fetcher);
+    const res = recorder();
+    await worldbank({ query: { country: "DEU;JPN", code: "FP.CPI.TOTL.ZG", start: "2018", end: "2020" } }, res);
+    expect(res.code).toBe(200);
+    expect(fetcher).toHaveBeenCalledWith(expect.stringMatching(/country\/DEU;JPN.*date=2018%3A2020/), expect.anything());
+    for (const query of [{country:"DEU;DEU"}, {country:"DEU;JPN;ISR"}, {country:"DEU;FRA"}, {start:"2000",end:"2025"}, {start:"2018"}]) {
+      const invalid=recorder();
+      await worldbank({query:{country:"DEU",code:"FP.CPI.TOTL.ZG",...query}},invalid);
+      expect(invalid.code).toBe(400);
+    }
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
   it("forwards allowed queries and answers 502 on upstream failure", async () => {
     stubFetch(async () => ({ ok: true, json: async () => [{}, []] }));
     const res = recorder();

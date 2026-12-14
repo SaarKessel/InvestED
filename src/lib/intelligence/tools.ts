@@ -61,12 +61,12 @@ const wrap = <T>(id: ToolId, value: T, prov: ToolResult["provenance"]): ToolResu
 const ADAPTERS: Record<ToolId, Adapter> = {
   fx: (async (req: FxRequest) => {
     const v: FxResult | null = await loadFx(req);
-    return v && wrap("fx", v, { source: b("European Central Bank via Frankfurter", "הבנק המרכזי האירופי דרך Frankfurter"), asOf: v.date, state: "live",
+    return v && wrap("fx", v, { source: b("European Central Bank via Frankfurter", "הבנק המרכזי האירופי דרך Frankfurter"), asOf: v.date, state: v.requestedDate ? "provider" : "live",
       note: b(`Daily reference rate for ${v.date}, not a live trading quote. Banks and exchanges offer other rates.`, `שער יחס יומי לתאריך ${v.date}, לא שער מסחר חי. בנקים ובורסאות מציעים שערים אחרים.`) });
   }) as Adapter,
   wb: (async (req: WbRequest) => {
     const v: WbResult | null = await loadWb(req);
-    return v && wrap("wb", v, { source: b("The World Bank: World Development Indicators", "הבנק העולמי: World Development Indicators"), license: "CC BY 4.0", asOf: v.lastUpdated || undefined, state: "live",
+    return v && wrap("wb", v, { source: b("The World Bank: World Development Indicators", "הבנק העולמי: World Development Indicators"), license: "CC BY 4.0", asOf: v.lastUpdated || undefined, state: v.years || v.compareWith ? "provider" : "live",
       note: b("Yearly data, published with a delay.", "נתונים שנתיים שמתפרסמים באיחור.") });
   }) as Adapter,
   macro: (async (req: MacroRequest) => {

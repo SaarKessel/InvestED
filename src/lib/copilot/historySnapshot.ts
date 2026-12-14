@@ -44,14 +44,18 @@ export function historySnapshot(message: HistoryAnswer) {
     if (calc.warning) chunks.push(calc.warning[lang]);
   }
   if (fx) {
+    if (fx.requestedDate) chunks.push(`${t('Requested date', 'תאריך מבוקש')}: ${isolate(fx.requestedDate)}.`);
     chunks.push(isolate(`${fmt(fx.amount)} ${fx.from} = ${fmt(Number(fx.result.toFixed(4)))} ${fx.to}`));
     chunks.push(isolate(`1 ${fx.from} = ${fmt(fx.rate)} ${fx.to}`));
     chunks.push(`${t('ECB reference rate via Frankfurter, not a live quote', 'שער ייחוס של הבנק המרכזי האירופי דרך Frankfurter, לא שער בזמן אמת')}: ${isolate(fx.date)}.`);
   }
   if (wb) {
     const lang = he ? 'he' : 'en';
-    chunks.push(`${wb.countryName[lang]} · ${wbLabel(wb.indicator)[lang]}`);
-    for (const p of wb.points.slice(-6)) chunks.push(isolate(`${plain(p.year, 16)}: ${formatWbValue(wb.indicator, p.value)}`));
+    const show = (v: number | null) => v === null ? t('No data', 'אין נתון') : formatWbValue(wb.indicator, v);
+    const left = wb.countryName[lang], right = wb.compareWith?.countryName[lang];
+    chunks.push(`${left}${right ? ` / ${right}` : ''} · ${wbLabel(wb.indicator)[lang]}`);
+    if (wb.comparison && right) for (const p of wb.comparison) chunks.push(`${isolate(p.year)}: ${left} ${isolate(show(p.left))} · ${right} ${isolate(show(p.right))}`);
+    else for (const p of wb.window ?? wb.points.slice(-6)) chunks.push(isolate(`${plain(p.year, 16)}: ${show(p.value)}`));
     chunks.push(`${t('Source: World Bank, CC BY 4.0. Annual data, not a current estimate.', 'מקור: הבנק העולמי, CC BY 4.0. נתונים שנתיים, לא אומדן עדכני.')}${wb.lastUpdated ? ` ${t('Dataset updated', 'המאגר עודכן')}: ${isolate(plain(wb.lastUpdated, 32))}.` : ''}`);
   }
   if (quote) {

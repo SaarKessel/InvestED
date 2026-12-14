@@ -417,8 +417,8 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
       if (unsupportedCountry || (unsupportedFxRequest(text) && !d.tasks.every((task) => task.route === "fx"))) {
         const he = /[א-ת]/.test(text);
         const guidance = unsupportedCountry
-          ? (he ? "הכלי מציג סדרה שנתית עדכנית למדינה אחת ולמדד אחד, ולא יכול להבטיח שהשנה או ההשוואה שביקשתם זמינות. לא הצגתי נתון חלופי." : "This tool shows a recent annual series for one country and indicator. I can't verify the requested year or comparison here, so I haven't substituted a different statistic.")
-          : (he ? "כלי המטבעות מציג את שער הייחוס היומי האחרון להמרה אחת בין שני מטבעות. לא הצגתי שער חלופי לבקשה הזאת." : "The currency tool gives the latest daily reference rate for one amount and two currencies. I haven't substituted a different rate for this request.");
+          ? (he ? "הכלי מציג מדד שנתי אחד למשק אחד או לשניים מתוך הרשימה הנתמכת, עד 12 שנים ברצף. לא הצגתי נתון חלופי." : "This tool covers one annual indicator for one or two supported economies, with up to 12 consecutive years. I haven't substituted a different statistic.")
+          : (he ? "כלי המטבעות ממיר סכום אחד בין שני מטבעות. לתאריך עבר, כתבו שנה-חודש-יום (YYYY-MM-DD). לא הצגתי שער חלופי לבקשה הזאת." : "The currency tool converts one amount between two currencies. For a past date, use YYYY-MM-DD. I haven't substituted a different rate for this request.");
         setMessages((current) => [...current, { role: "copilot", text: guidance }]);
         return;
       }
@@ -635,7 +635,7 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
     if (plan.wb) {
       const wbOut = await runTool<WbResult>(plan.tools[0], plan.wb, { agentId: pickedAgent });
       const wb = wbOut.ok ? wbOut.result.value : null;
-      push( { role: "copilot", trace, text: wb ? (/[א-ת]/.test(text) ? "הנה הנתון:" : "Here is the statistic:") : (/[א-ת]/.test(text) ? "לא הצלחתי לטעון עכשיו את הנתון מהבנק העולמי, ולכן לא מציגה כלום. נסו שוב בעוד רגע." : "I could not load that statistic from the World Bank right now, so I am not showing anything. Try again in a moment."), wb, prov: wbOut.ok ? wbOut.result.provenance : undefined });
+      push( { role: "copilot", trace, text: wb ? (/[א-ת]/.test(text) ? "הנה הנתון:" : "Here is the statistic:") : (/[א-ת]/.test(text) ? "לא הצלחתי לאמת נתון מהבנק העולמי לבקשה הזאת. לא החלפתי את השנה או המדינה שביקשתם." : "I could not verify World Bank data for this request. I have not substituted a different year or country."), wb, prov: wbOut.ok ? wbOut.result.provenance : undefined });
       return;
     }
     if (plan.filings) {
