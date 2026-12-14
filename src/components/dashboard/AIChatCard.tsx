@@ -38,7 +38,8 @@ import { formatRisk, knownTickers, parseRiskRequest, tickersIn, BENCHMARK, type 
 import { runPlan, shouldOrchestrate, TASK_TIMEOUT_MS } from "@/lib/copilot/orchestrate";
 import { planQuestion, type Plan } from "@/lib/copilot/planner";
 import { calculateWithPrior, isArithmeticReference, verifiedScalar } from "@/lib/copilot/resultChaining";
-import { needsSingleCompany, type CompanyNewsResult, type QuoteResult } from "@/lib/copilot/companyDesk";
+import { parseHistoricalClose, type HistoricalClose } from "@/lib/copilot/historicalClose";
+import { needsDatedCompanyPrice, needsSingleCompany, type CompanyNewsResult, type QuoteResult } from "@/lib/copilot/companyDesk";
 import { symbolFromText } from "@/lib/copilot/dividendDesk";
 import { unsupportedFxRequest } from "@/lib/copilot/fxDesk";
 import { unsupportedWbRequest } from "@/lib/copilot/worldBankDesk";
@@ -106,7 +107,7 @@ import { Loader } from "@/components/ui/easyui/Loader";
 
 /** Minimum BM25 score for a retrieved passage to be shown; weaker matches are noise. */
 const MIN_RETRIEVE_SCORE = 3;
-interface Message { ledger?: LedgerResult | null; dividends?: DividendResult | null; copyfund?: CopyFundResult | null; oos?: OosDeskResult | null; retrieved?: Passage[]; prov?: Provenance; agent?: { id: string | null; switchTo?: string }; deep?: { steps: number; reworded: boolean }; trace?: TraceStep[]; role: "user" | "copilot"; fileNote?: string; fromFile?: boolean; text: string; response?: CopilotResponse; careerLaunch?: boolean; siteCaps?: SiteCapability[]; desk?: DataDeskResult; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxResult | null; fxFailed?: boolean; symbol?: SymbolInfo; wb?: WbResult | null; filings?: FilingsResult | null; etf?: EtfResult | null; macro?: MacroResult | null; scenario?: ScenarioPart[]; marketsim?: MarketEventResult; quote?: QuoteResult | null; companynews?: CompanyNewsResult | null; learnPath?: boolean; question?: string; knowledge?: KnowledgeItem[]; }
+interface Message { ledger?: LedgerResult | null; dividends?: DividendResult | null; copyfund?: CopyFundResult | null; oos?: OosDeskResult | null; retrieved?: Passage[]; prov?: Provenance; agent?: { id: string | null; switchTo?: string }; deep?: { steps: number; reworded: boolean }; trace?: TraceStep[]; role: "user" | "copilot"; fileNote?: string; fromFile?: boolean; text: string; response?: CopilotResponse; careerLaunch?: boolean; siteCaps?: SiteCapability[]; desk?: DataDeskResult; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxResult | null; fxFailed?: boolean; symbol?: SymbolInfo; wb?: WbResult | null; filings?: FilingsResult | null; etf?: EtfResult | null; macro?: MacroResult | null; scenario?: ScenarioPart[]; marketsim?: MarketEventResult; historicalclose?: HistoricalClose | null; quote?: QuoteResult | null; companynews?: CompanyNewsResult | null; learnPath?: boolean; question?: string; knowledge?: KnowledgeItem[]; }
 
 export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { workstation?: boolean; onHomeEngage?: () => void; homeTint?: string } = {}) {
   const { t, language, setLanguage } = useLanguage();
@@ -397,6 +398,10 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
         }
         return;
       }
+      if (needsDatedCompanyPrice(text, lastCompany.current?.symbol ?? null) && !parseHistoricalClose(text, lastCompany.current?.symbol ?? null)) {
+        setMessages((current) => [...current, { role: "copilot", text: clarificationText("dated-price", /[א-ת]/.test(text) ? "he" : "en") }]);
+        return;
+      }
       if (isArithmeticReference(text)) {
         const next = chainedReply(text, priorScalar);
         lastScalar.current = next.scalar;
@@ -406,7 +411,7 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
       { const ctxSym = lastCompany.current?.symbol ?? null;
         if (ctxSym && !symbolFromText(text) && !parseSymbolQuestion(text)) {
           const follow = planQuestion(text, ctxSym);
-          if (follow.route === "dividends" || follow.route === "quote" || follow.route === "companynews") {
+          if (follow.route === "historicalclose" || follow.route === "dividends" || follow.route === "quote" || follow.route === "companynews") {
             await answerOne(text, undefined, follow);
             await recallNotes(text);
             return;
@@ -417,7 +422,7 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
       if (unsupportedCountry || (unsupportedFxRequest(text) && !d.tasks.every((task) => task.route === "fx"))) {
         const he = /[א-ת]/.test(text);
         const guidance = unsupportedCountry
-          ? (he ? "הכלי מציג מדד שנתי אחד למשק אחד או לשניים מתוך הרשימה הנתמכת, עד 12 שנים ברצף. לא הצגתי נתון חלופי." : "This tool covers one annual indicator for one or two supported economies, with up to 12 consecutive years. I haven't substituted a different statistic.")
+          ? clarificationText("wb-scope", he ? "he" : "en")
           : (he ? "כלי המטבעות ממיר סכום אחד בין שני מטבעות. לתאריך עבר, כתבו שנה-חודש-יום (YYYY-MM-DD). לא הצגתי שער חלופי לבקשה הזאת." : "The currency tool converts one amount between two currencies. For a past date, use YYYY-MM-DD. I haven't substituted a different rate for this request.");
         setMessages((current) => [...current, { role: "copilot", text: guidance }]);
         return;
@@ -664,6 +669,15 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
       const macro = macroOut.ok ? macroOut.result.value : null;
       const he = /[א-ת]/.test(text);
       push( { role: "copilot", trace: macroOut.ok ? [...trace, { text: dataCheckLine(macroOut.result), trust: "ANALYSIS" as const }] : trace, text: macro ? (he ? "הנה הנתון מהמקור הרשמי:" : "Here is the figure from the official source:") : (he ? "לא הצלחתי לטעון עכשיו את הנתון מהמקור הרשמי, ולכן לא מציגה כלום. נסו שוב בעוד רגע." : "I could not load that figure from the official source right now, so I am not showing anything. Try again in a moment."), macro, prov: macroOut.ok ? macroOut.result.provenance : undefined });
+      return;
+    }
+    if (plan.historicalclose) {
+      const he = /[א-ת]/.test(text);
+      const out = await runTool<HistoricalClose>(plan.tools[0],plan.historicalclose,{agentId:pickedAgent});
+      const historicalclose = out.ok ? out.result.value : null;
+      lastCompany.current = {symbol:plan.historicalclose.symbol};
+      const date = `\u2066${plan.historicalclose.date}\u2069`;
+      push({role:"copilot", trace, text: historicalclose ? (he ? "מצאתי מחיר סגירה יומי לתאריך שביקשת:" : "I found the daily closing price for the date you asked for:") : (he ? `לא נמצא מחיר סגירה מאומת ל־${date}. לא אציג מחיר מיום אחר במקום.` : `No verified closing price was found for ${date}. I won't substitute a price from another date.`), historicalclose, prov:out.ok ? out.result.provenance : undefined});
       return;
     }
     if (plan.quote) {

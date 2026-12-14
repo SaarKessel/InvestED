@@ -12,7 +12,7 @@ import type { Provenance } from "../intelligence/envelope";
 export type CompanyAsk = { kind: "price" | "news"; symbol: string };
 const DEFINITIONAL = /^(?:(?:what|מה) (?:is|are|זה|זאת|הם)|מהי|מהו|הסבר(?:י)?|תסביר(?:י)?|explain)/i;
 const PRICE_EXPLICIT = /\b(?:share|stock)?\s*price\b|\bquote\b|מחיר|שער|כמה עולה|כמה שווה/i;
-const PRICE_CONTEXT = /מחיר|שער|כמה עולה|כמה שווה|\b(?:price|quote|worth|trading at)\b/i;
+const PRICE_CONTEXT = /מחיר|שער|כמה עולה|כמה שווה|כמה עלת[הו]|כמה עלה|\b(?:price|quote|cost|worth|trading at)\b/i;
 const NEWS_CUE = /\bnews\b|headlines|what(?:'s| is) new|עדכונים|חדשות|מה חדש/i;
 
 export function needsSingleCompany(text: string): boolean {
@@ -23,6 +23,16 @@ export function needsSingleCompany(text: string): boolean {
 }
 
 const CONTEXT_ONLY = /^(?:and\s+)?(?:(?:what(?:'s| is| are)\s+)?(?:the\s+)?(?:price|quote|news summary|(?:latest\s+)?(?:news|headlines))(?:\s+(?:now|today|(?:for|about|on) (?:it|that company|this company)))?|(?:what(?:'s| is) new))(?:[?!.]*)$|^(?:ו?כמה |ו?מה |ו?תני לי )?(?:(?:ה)?מחיר|(?:ה)?שער|(?:ה)?חדשות|(?:סיכום|תקציר) חדשות|כמה עולה|כמה שווה|מה חדש)(?: (?:כרגע|עכשיו|היום|שלה|שלו))?[?!.]*$/i;
+
+const PRICE_NOT_CURRENT = /\b\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\b|\b(?:19|20|21)\d{2}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2}\b|\b(?:yesterday|tomorrow|historical(?:ly)?|last (?:week|month|year|session|quarter|friday|monday|tuesday|wednesday|thursday)|next (?:week|month|year|session|quarter)|\d+ (?:days?|weeks?|months?|years?) ago)\b|אתמול|מחר|היסטורי|בשנה שעברה|בחודש שעבר|בשבוע שעבר|לפני (?:שבוע|חודש|שנה|\d)|בשנה הבאה|בחודש הבא/i;
+/** A provider's current quote cannot answer a dated, past-period, or future price request. */
+export function needsDatedCompanyPrice(text: string, contextSymbol: string | null = null): boolean {
+  const t = text.trim();
+  if (!t || t.length > 200 || isNegatedAsk(t) || !PRICE_CONTEXT.test(t) || !PRICE_NOT_CURRENT.test(t)) return false;
+  const match = matchCompany(t);
+  const bareFollowup = /^(?:and\s+)?(?:what (?:was|will be|will) (?:the )?|the )?(?:price|quote)\b|^(?:ומה|ומה היה|מה היה|כמה היה|המחיר|והמחיר|כמה עלתה|כמה עלה)\s/i.test(t);
+  return Boolean(match.symbol || match.canInherit && contextSymbol && bareFollowup);
+}
 
 export function parseCompanyAsk(text: string, contextSymbol: string | null = null): CompanyAsk | null {
   const t = text.trim();
@@ -37,7 +47,7 @@ export function parseCompanyAsk(text: string, contextSymbol: string | null = nul
   if (NEWS_CUE.test(t)) return { kind: "news", symbol };
   // A share count makes it a position-value question, not a price quote; the asset analysis path owns those.
   const hasShareCount = /\d[\d, ]*\s*(?:מניות|מניה|יחידות|shares?|units?)/i.test(t);
-  if (!hasShareCount && (PRICE_EXPLICIT.test(t) || (!own && PRICE_CONTEXT.test(t)))) return { kind: "price", symbol };
+  if (!hasShareCount && !needsDatedCompanyPrice(t, contextSymbol) && (PRICE_EXPLICIT.test(t) || (!own && PRICE_CONTEXT.test(t)))) return { kind: "price", symbol };
   return null;
 }
 

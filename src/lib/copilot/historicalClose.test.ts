@@ -1,0 +1,11 @@
+import {expect,it,vi} from 'vitest';
+import {loadHistoricalClose,parseHistoricalClose} from './historicalClose';
+import {planExplicitRequest} from './engineRelease';
+const now=new Date('2026-12-15T00:00:00Z');
+const req={symbol:'AAPL',date:'2024-03-01'};
+it.each(['What was Apple stock price on 2024-03-01?','What was Apple’s closing price on 2024-03-01?','מה היה מחיר מניית אפל ב-2024-03-01?','מה היה מחיר הסגירה של אפל בתאריך 2024-03-01?','and the price on 2024-03-01'])('extracts one exact close safely (%s)',q=>expect(parseHistoricalClose(q,'AAPL',now)).toEqual(req));
+it.each(['Apple opening price on 2024-03-01','AAPL adjusted close on 2024-03-01','Apple price on 2024-02-30','AAPL price on 2020-03-01','Apple price on 2026-12-15','Apple stock price 2024-02-01 vs 2024-03-01','Apple and Microsoft closing price on 2024-03-01','Apple price on 2024-03-01 in EUR','How many shares can I buy at the Apple price on 2024-03-01?','AAPL 2024-03-01'])('does not turn a different request into a daily close (%s)',q=>expect(parseHistoricalClose(q,'AAPL',now)).toBeNull());
+const row={symbol:'AAPL',isMock:false,currency:'USD',dataSource:'yahoo_finance',price:338.65,history:[{date:'2024-02-29',close:181},{date:'2024-03-01',close:179.66}]};
+it('returns the exact close from the correct provider, never the quote',async()=>{const mock=vi.fn(async()=>Response.json({assets:[row]}));expect(await loadHistoricalClose(req,mock,now)).toEqual({...req,close:179.66,currency:'USD'});expect(mock).toHaveBeenCalledOnce();expect(mock).toHaveBeenCalledWith(expect.stringContaining('range=5y&provider=yahoo_finance'),expect.anything());});
+it.each([{...row,symbol:'MSFT'},{...row,isMock:true},{...row,history:row.history.slice(0,1)},{...row,history:[...row.history,{date:'2024-03-01',close:1}]}])('rejects mismatched, simulated, missing and contradictory observations %#',async bad=>{const mock=vi.fn(async()=>Response.json({assets:[bad]}));expect(await loadHistoricalClose(req,mock,now)).toBeNull();expect(mock).toHaveBeenCalledOnce();});
+it('keeps historical and latest as separate routes in one question',()=>expect(planExplicitRequest('Apple closing price on 2024-03-01; Apple stock price today')?.steps.map(s=>s.plan?.route)).toEqual(['historicalclose','quote']));

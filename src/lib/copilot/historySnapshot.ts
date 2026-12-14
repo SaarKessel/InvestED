@@ -1,3 +1,4 @@
+import type { HistoricalClose } from "./historicalClose";
 import type { CompanyNewsResult, QuoteResult } from './companyDesk';
 import type { DividendResult } from './dividendDesk';
 import { headlineBrief } from './headlineBrief';
@@ -11,7 +12,7 @@ import { formatCurrencyCapped } from '../format';
 interface HistoryAnswer {
   role: 'user' | 'copilot'; text: string; math?: MathDeskResult;
   calc?: CalcDeskResult | null; fx?: FxResult | null; wb?: WbResult | null;
-  quote?: QuoteResult | null; dividends?: DividendResult | null; companynews?: CompanyNewsResult | null;
+  historicalclose?: HistoricalClose | null; quote?: QuoteResult | null; dividends?: DividendResult | null; companynews?: CompanyNewsResult | null;
 }
 const MAX = 7_600; // Headroom below the existing 8,000-character DB constraint.
 const isolate = (value: string) => `\u2066${value}\u2069`;
@@ -26,10 +27,10 @@ const safeSourceUrl = (s: string) => {
 
 /** A flat, dated record, not a live card. Preserve facts without changes to the history schema. */
 export function historySnapshot(message: HistoryAnswer) {
-  const {role, text, math, quote, dividends: d, companynews: news, calc, fx, wb} = message;
+  const {role, text, math, quote, historicalclose, dividends: d, companynews: news, calc, fx, wb} = message;
   if (role !== 'copilot') return { role, text };
   if (math?.ok && typeof math.value === 'number') return { role, text: `${text}\n${isolate(`${math.expression} = ${fmt(math.value)}`)}` };
-  if (!quote && !d && !news && !calc && !fx && !wb) return { role, text };
+  if (!historicalclose && !quote && !d && !news && !calc && !fx && !wb) return { role, text };
   const he = /[א-ת]/.test(text);
   const t = (en: string, hebrew: string) => he ? hebrew : en;
   const chunks: string[] = [safeSlice(text, 900), t('Saved snapshot, not refreshed.', 'תמונת מצב שמורה, ללא רענון.')];
@@ -58,6 +59,7 @@ export function historySnapshot(message: HistoryAnswer) {
     else for (const p of wb.window ?? wb.points.slice(-6)) chunks.push(isolate(`${plain(p.year, 16)}: ${show(p.value)}`));
     chunks.push(`${t('Source: World Bank, CC BY 4.0. Annual data, not a current estimate.', 'מקור: הבנק העולמי, CC BY 4.0. נתונים שנתיים, לא אומדן עדכני.')}${wb.lastUpdated ? ` ${t('Dataset updated', 'המאגר עודכן')}: ${isolate(plain(wb.lastUpdated, 32))}.` : ''}`);
   }
+  if (historicalclose) chunks.push(`${isolate(historicalclose.symbol)} · ${t('Daily close', 'מחיר סגירה יומי')} ${isolate(historicalclose.date)}: ${value(historicalclose.close,historicalclose.currency)} · Yahoo Finance.`);
   if (quote) {
     const change = quote.changePercent === null ? '' : ` · ${isolate(`${fmt(quote.changePercent)}%`)}`;
     chunks.push(`${isolate(plain(quote.symbol, 24))} · ${plain(quote.name, 160)}: ${value(quote.price, quote.currency)}${change}`);

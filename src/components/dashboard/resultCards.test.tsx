@@ -7,7 +7,7 @@ import { RESULT_KEYS } from "./resultKeys";
 
 describe("result card registry", () => {
   it("covers the eighteen approved result types", () => {
-    expect([...RESULT_KEYS].sort()).toEqual(["calc", "companynews", "copyfund", "desk", "dividends", "etf", "filings", "fx", "ledger", "macro", "marketsim", "math", "oos", "prov", "quote", "scenario", "symbol", "wb"]);
+    expect([...RESULT_KEYS].sort()).toEqual(["calc", "companynews", "copyfund", "desk", "dividends", "etf", "filings", "fx", "historicalclose", "ledger", "macro", "marketsim", "math", "oos", "prov", "quote", "scenario", "symbol", "wb"]);
   });
   it("renders nothing when the message has no structured result", () => {
     expect(renderToStaticMarkup(<LanguageProvider><ToolResultCards message={{}} onAsk={() => {}} /></LanguageProvider>)).toBe("");

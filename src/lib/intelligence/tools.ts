@@ -26,7 +26,9 @@ import { runLedger, type LedgerResult } from "@/lib/predictions/ledgerDesk";
 import type { LedgerRequest } from "@/lib/predictions/ledger";
 import type { TrustClass } from "./verificationEngine";
 
-export type ToolId = "calc" | "math" | "fx" | "wb" | "macro" | "filings" | "etf" | "symbol" | "scenario" | "risk" | "rssnews" | "marketsim" | "ledger" | "oos" | "copyfund" | "dividends" | "companyquote" | "companynews";
+import { loadHistoricalClose, historicalCloseProvenance, type CloseRequest } from '@/lib/copilot/historicalClose';
+
+export type ToolId = "calc" | "math" | "fx" | "wb" | "macro" | "filings" | "etf" | "symbol" | "scenario" | "risk" | "rssnews" | "marketsim" | "ledger" | "oos" | "copyfund" | "dividends" | "historicalclose" | "companyquote" | "companynews";
 export type Domain = "finance" | "market" | "knowledge" | "news";
 export interface ToolSpec { id: ToolId; domain: Domain; title: Bi; trust: TrustClass; network: boolean }
 export type ToolOutcome<T = unknown> = { ok: true; result: ToolResult<T> } | { ok: false; reason: "denied" | "unavailable" | "unknown_tool" };
@@ -43,6 +45,7 @@ export const TOOL_SPECS: Record<ToolId, ToolSpec> = {
   macro: { id: "macro", domain: "market", title: b("ECB rate and IMF outlook", "ריבית ה-ECB ותחזית ה-IMF"), trust: "DATA", network: true },
   filings: { id: "filings", domain: "market", title: b("Institutional holdings (SEC 13F)", "החזקות מוסדיות (SEC 13F)"), trust: "DATA", network: true },
   etf: { id: "etf", domain: "market", title: b("ETF holdings (SEC N-PORT)", "החזקות קרן סל (SEC N-PORT)"), trust: "DATA", network: true },
+  historicalclose: { id: "historicalclose", domain: "market", title: b("Historical daily close", "מחיר סגירה היסטורי"), trust: "DATA", network: true },
   companyquote: { id: "companyquote", domain: "market", title: b("Company price", "מחיר מניה"), trust: "DATA", network: true },
   companynews: { id: "companynews", domain: "news", title: b("Company headlines", "כותרות על חברה"), trust: "DATA", network: true },
   dividends: { id: "dividends", domain: "market", title: b("Dividends (paid history and estimate)", "דיבידנדים (היסטוריה והערכה)"), trust: "DATA", network: true },
@@ -85,6 +88,10 @@ const ADAPTERS: Record<ToolId, Adapter> = {
     const v: EtfResult | null = await loadEtf(req);
     return v && wrap("etf", v, { source: b("SEC EDGAR: fund Form N-PORT", "SEC EDGAR: טופס N-PORT של הקרן"), asOf: v.reportDate, state: "live",
       note: b("As reported by the fund. Only quarter-end reports are public, about 60 days after quarter end, so the holdings can be months old. Not advice.", "כפי שדווח על ידי הקרן. רק דוחות סוף רבעון פומביים, כ-60 יום אחרי הרבעון, ולכן ההחזקות עשויות להיות בנות חודשים. לא ייעוץ.") });
+  }) as Adapter,
+  historicalclose: (async (req: CloseRequest) => {
+    const value = await loadHistoricalClose(req);
+    return value && wrap("historicalclose", value, historicalCloseProvenance(value));
   }) as Adapter,
   companyquote: (async (symbol: string) => {
     const value = await loadQuote(symbol);

@@ -62,6 +62,8 @@ const FN: Record<string, (...a: number[]) => number> = { sqrt: Math.sqrt, abs: M
   real: (nom, inf) => ((1 + nom / 100) / (1 + inf / 100) - 1) * 100,
 };
 
+const ARITY: Record<string, readonly [number, number]> = { sqrt:[1,1], abs:[1,1], round:[1,1], min:[1,Number.MAX_SAFE_INTEGER], max:[1,Number.MAX_SAFE_INTEGER], pow:[2,2], cagr:[3,3], pmt:[3,3], fv:[3,4], real:[2,2] };
+
 class Parser {
   i = 0; steps: MathStep[] = [];
   constructor(private s: string) {}
@@ -92,11 +94,14 @@ class Parser {
     const num = /^\d+(?:\.\d+)?|^\.\d+/.exec(this.s.slice(this.i));
     if (num) { this.i += num[0].length; return Number(num[0]); }
     const fn = /^[a-z]+/i.exec(this.s.slice(this.i));
-    if (fn && FN[fn[0].toLowerCase()]) {
+    if (fn && Object.prototype.hasOwnProperty.call(FN, fn[0].toLowerCase())) {
+      const name = fn[0].toLowerCase();
       this.i += fn[0].length; if (this.peek() !== "(") throw new Error("unparseable"); this.i++;
       const args = [this.expr()]; while (this.peek() === ",") { this.i++; args.push(this.expr()); }
       if (this.peek() !== ")") throw new Error("unparseable"); this.i++;
-      const v = FN[fn[0].toLowerCase()](...args); this.steps.push({ expr: `${fn[0].toLowerCase()}(${args.map(fmt).join(", ")})`, value: v }); return v;
+      const [min, max] = ARITY[name];
+      if (args.length < min || args.length > max || args.some(x => !Number.isFinite(x))) throw new Error("unparseable");
+      const v = FN[name](...args); this.steps.push({ expr: `${name}(${args.map(fmt).join(", ")})`, value: v }); return v;
     }
     throw new Error("unparseable");
   }

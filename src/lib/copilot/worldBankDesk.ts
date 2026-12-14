@@ -40,7 +40,8 @@ const COUNTRIES: { iso: string; re: RegExp; name: { en: string; he: string } }[]
 
 const UNSUPPORTED_PERIOD = /\b(?:last (?:year|month)|this month|yesterday|quarterly|monthly|quarter|Q[1-4]|quarter-to-date)\b|בשנה שעברה|בחודש|רבעו[ןנ]|חודשי/i;
 const COMPARISON = /\b(?:compare|comparison|versus|vs\.?|side by side)\b|השוו|השווא|לעומת/i;
-const YEAR = /\b(?:19|20)\d{2}\b/g;
+const YEAR = /\b[12]\d{3}\b/g;
+const DIFFERENT_MEASURE = /\b(?:forecast(?:s|ed)?|project(?:ed|ions?)|target(?:s|ed)?|core|harmonized|harmonised|youth unemployment|real gdp|gdp (?:deflator|at constant prices)|unemployment (?:claims|benefits))\b|תחזית|תחזיות|צפי|יעד(?:י|ים)?\s+(?:ה?אינפלציה|ה?צמיחה|ה?אבטלה)|אינפלציית (?:ה)?ליבה|אינפלציה ללא|אבטלת צעירים|תוצר ריאלי|דפלייטור/i;
 const YEAR_RANGE = /^\s*(?:-|–|—|־|to|through|and|עד|ו[-־]?|ל[-־]?)\s*$/i;
 const RANGE_PREFIX = /\b(?:from|between|since|through|until|to|before|after)\s*$|(?:מ[-־]?|בין|עד|לפני|אחרי)\s*$/i;
 const DATE_TAIL = /^(?:\s+[.!?؟]*|[.!?؟]*)$/;
@@ -64,13 +65,13 @@ function parseYears(text: string, now: Date): WbYears | null | undefined {
 export function unsupportedWbRequest(text: string): boolean {
   if (text.length > 140 || isNegatedAsk(text) || /\bimf\b|international monetary fund|קרן המטבע/i.test(text)) return false;
   const { topics, countries } = matchingSeries(text);
-  return topics.length > 0 && countries.length > 0 && !parseWbRequest(text) && (/[12]\d{3}/.test(text) || UNSUPPORTED_PERIOD.test(text) || COMPARISON.test(text) || /per capita|לנפש/i.test(text));
+  return topics.length > 0 && countries.length > 0 && !parseWbRequest(text) && (/[12]\d{3}/.test(text) || UNSUPPORTED_PERIOD.test(text) || COMPARISON.test(text) || /per capita|לנפש/i.test(text) || DIFFERENT_MEASURE.test(text));
 }
 
 /** One supported indicator, one country or an explicit pair, and an optional bounded annual window. */
 export function parseWbRequest(text: string, now = new Date()): WbRequest | null {
   text = text.trim();
-  if (text.length > 140 || isNegatedAsk(text) || UNSUPPORTED_PERIOD.test(text) || /per capita|לנפש/i.test(text)) return null;
+  if (text.length > 140 || isNegatedAsk(text) || UNSUPPORTED_PERIOD.test(text) || /per capita|לנפש/i.test(text) || DIFFERENT_MEASURE.test(text)) return null;
   const { topics, countries } = matchingSeries(text);
   const compare = COMPARISON.test(text);
   if (topics.length !== 1 || (!compare && countries.length !== 1) || (compare && countries.length !== 2)) return null;
@@ -82,7 +83,7 @@ export function parseWbRequest(text: string, now = new Date()): WbRequest | null
     if (!/^\s*(?:and|versus|vs\.?|to|with|לעומת|מול|ו[-־]?)\s*(?:ב[-־]?)?$/i.test(text.slice(a.end,b.at))) return null;
     const rest = text.slice(b.end, startAt);
     if (!/^\s*(?:(?:from|between|in|for|since|during)\s*|(?:בשנת|בשנים|בין|מ[-־]?|ב[-־]?)\s*)?[.!?؟]*$/i.test(rest)) return null;
-  } else if (/what is|מה זה|מהי|מהו|explain|הסבר/i.test(text) && !/\b(?:in|of|rate)\b|\bב(?=[א-ת])|של/i.test(text)) return null;
+  } else if (/what is|מה זה|מהי|מהו|explain|הסבר/i.test(text) && !/\b(?:in|of|rate)\b|(?:^|\s)ב(?=[א-ת])|של/i.test(text)) return null;
   const years = parseYears(text, now);
   if (years === null) return null;
   return { indicator, country:a.iso, countryName:a.name, ...(b ? { compareWith: { country:b.iso, countryName:b.name } } : {}), ...(years ? {years} : {}) };
