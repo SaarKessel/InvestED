@@ -25,9 +25,9 @@ const EXERCISES = {
     explanation: b("72 divided by 6 is 12. The rule is a quick estimate, not an exact calculation.", "מחלקים 72 ב־6 ומקבלים 12. זה כלל אצבע להערכה מהירה, לא חישוב מדויק."),
   },
   "dollar-cost-averaging": {
-    prompt: b("A fictional saver buys 10 units at a price of 10, then 10 more units at a price of 5. What is the average cost per unit?", "חוסך דמיוני קונה 10 יחידות במחיר 10, ואחר כך עוד 10 יחידות במחיר 5. מה העלות הממוצעת ליחידה?"),
-    options: [b("7.5", "7.5"), b("10", "10"), b("15", "15")], correct: 0,
-    explanation: b("The saver spent 100 + 50 = 150 for 20 units, so the average cost is 150 / 20 = 7.5. Buying a fixed amount at different prices can lower the average cost when prices fall.", "החוסך שילם 100 ועוד 50, סך הכול 150, על 20 יחידות. העלות הממוצעת היא 150 חלקי 20, כלומר 7.5. קנייה בסכום קבוע במחירים משתנים יכולה להוריד את העלות הממוצעת כשהמחירים יורדים."),
+    prompt: b("A fictional saver invests 100 units of money each time. One unit of the investment costs 10 on the first purchase and 5 on the second. What is the average cost per unit purchased?", "חוסך דמיוני משקיע 100 יחידות כסף בכל פעם. מחיר יחידת השקעה הוא 10 בקנייה הראשונה ו־5 בשנייה. מה העלות הממוצעת ליחידה שנקנתה?"),
+    options: [b("6.67", "6.67"), b("7.5", "7.5"), b("10", "10")], correct: 0,
+    explanation: b("The first 100 buys 10 units, and the second buys 20. The saver spends 200 for 30 units, so the average is about 6.67 per unit. The same cash contribution buys more units when the price is lower. This does not guarantee a profit.", "ב־100 הראשונים נקנות 10 יחידות, וב־100 הבאים נקנות 20. החוסך משלם 200 על 30 יחידות, כלומר כ־6.67 ליחידה בממוצע. אותו סכום קונה יותר יחידות כשהמחיר נמוך יותר, אבל אין בכך הבטחה לרווח."),
   },
   "expense-ratio": {
     prompt: b("Two fictional funds hold the same assets. Fund A charges 0.2% per year and Fund B charges 2% per year. Over many years, what is the main effect?", "שני קרנות דמיוניות מחזיקות אותם נכסים. קרן א׳ גובה 0.2% בשנה וקרן ב׳ גובה 2% בשנה. מה ההשפעה העיקרית לאורך שנים?"),

@@ -4,6 +4,7 @@
  * working day, not a live trading quote, and the card says so with its date.
  */
 import { isNegatedAsk } from "./negatedAsk";
+import { isObservedIsoDay } from "./observationDate";
 
 export interface FxRequest { amount: number; from: string; to: string }
 export interface FxResult extends FxRequest { rate: number; date: string; result: number }
@@ -17,55 +18,67 @@ const NAMES: [RegExp, string][] = [
   [/\b(?:jpy|yen)\b|¥|ין(?![א-ת])/i, "JPY"],
   [/\b(?:chf|swiss francs?)\b|פרנק(?:ים)?(?: שוויצרי(?:ם)?)?/i, "CHF"],
 ];
-const CODES = ["USD", "ILS", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD"];
 
-function order(text: string): string[] {
-  const found: { code: string; at: number }[] = [];
+
+function currencies(text: string) {
+  const found: { code: string; at: number; end: number }[] = [];
   // Compound names (Canadian dollars) come first and are blanked out so their "dollars" is not also read as USD.
   let work = text;
   for (const [re, code] of NAMES) {
     const flags = re.flags.includes("g") ? re.flags : re.flags + "g";
     for (const m of work.matchAll(new RegExp(re.source, flags))) {
-      found.push({ code, at: m.index ?? 0 });
+      found.push({ code, at: m.index, end: m.index + m[0].length });
       work = work.slice(0, m.index) + " ".repeat(m[0].length) + work.slice(m.index! + m[0].length);
     }
   }
-  for (const c of CODES) { const i = text.toUpperCase().search(new RegExp(`\\b${c}\\b`)); if (i >= 0) found.push({ code: c, at: i }); }
-  found.sort((a, b) => a.at - b.at);
-  const out: string[] = [];
-  for (const f of found) if (!out.includes(f.code)) out.push(f.code);
-  return out;
+  return found.sort((a, b) => a.at - b.at);
 }
 
-/** Fires on "100 USD to ILS", "convert 500 euros to dollars", "כמה זה 100 דולר בשקלים", "דולר שקל". Needs two different currencies. */
+const ASK = /\b(?:convert|exchange|rate|how much|how many)\b|[=→/]|\b(?:to|into|in)\b|שער|(?:ת)?ה?מיר|המר|כמה|ל-?(?=[א-ת])|ב-?(?=[א-ת])/i;
+const AMOUNT = /(?:\d{1,3}(?:[ ,\u00a0\u202f]\d{3})+(?:\.\d+)?|\d+(?:[.,]\d{1,2}(?!\d)|\.\d+)?)(?:\s*(bn\b|billion\b|million\b|thousand\b|[km]\b|מיליארד|מיליון|אלף))?/gi;
+const QUALIFIERS = /\b(?:please|convert|exchange|rate|reference|currency|foreign|how|much|many|what|is|are|the|current|latest|today|now|equals?|of|for|to|into|in|at|thanks)\b|כמה|זה|שער|יחס|מטבע|המר(?:י|ו|ה)?|תמיר(?:י|ו)?|היום|כרגע|עכשיו|בבקשה|הנוכחי|העדכני|שווה|שווים|(?:^|\s)[בל](?=\s|[-־])/gi;
+
+export function unsupportedFxRequest(text: string): boolean {
+  return text.length <= 120 && !isNegatedAsk(text) && currencies(text).length >= 2 && !parseFxRequest(text)
+    && /\b(?:convert|exchange|exchange rate|how many|how much)\b|המר|תמיר|שער|כמה/i.test(text);
+}
+
+/** Only convert one stated amount or give one pair's daily reference rate. No historical or mixed request is treated as today's conversion. */
 export function parseFxRequest(text: string): FxRequest | null {
   const t = text.trim();
-  if (t.length > 120 || isNegatedAsk(t)) return null;
-  const hasCue = /\b(?:to|in|into|convert|exchange|rate|how much)\b|→|=|ל-?|ב(?=[א-ת])|ב-|בשקל|בדולר|ביורו|שער|המר|המרה|כמה/i.test(t);
-  if (!hasCue) return null;
-  const codes = order(t);
-  if (codes.length < 2) return null;
-  for (const m of t.matchAll(/[-−]\s?\d/g)) if (!((m.index ?? 0) > 0 && /[\p{L}\d]/u.test(t[(m.index ?? 0) - 1]))) return null;
-  // Amounts written in words ("one hundred dollars", "half a million") are not read: guessing would convert 1 unit.
-  if (!/\d/.test(t) && (/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|half|quarter|dozen)\b/i.test(t) || /(?<![א-ת])(?:חצי|מאה|מאתיים|עשרים|שלושים|ארבעים|חמישים|שישים|שבעים|שמונים|תשעים)(?![א-ת])/.test(t))) return null;
-  const n = /(\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:\.\d+)?|\d[\d,]*(?:\.\d+)?)\s*(k\b|m\b|bn\b|billion|thousand|million|אלף|מיליון|מיליארד)?/i.exec(t);
-  const bare = n ? null : /\b(billion|million|thousand)\b|מיליארד|מיליון|אלף/i.exec(t);
-  const unit = (n?.[2] ?? bare?.[0])?.toLowerCase();
-  const scale = unit === "bn" || unit === "billion" || unit === "מיליארד" ? 1_000_000_000 : unit === "m" || unit === "million" || unit === "מיליון" ? 1_000_000 : unit ? 1000 : 1;
-  const digits = n ? (/^\d+,\d{1,2}$/.test(n[1]) ? n[1].replace(",", ".") : n[1].replace(/[,\u00a0\u202f ]/g, "")) : "";
-  const amount = n ? Number(digits) * scale : scale;
-  if (!(amount > 0) || !Number.isFinite(amount)) return null;
-  // "X to Y": first mentioned is the source. A trailing Hebrew "ב" form ("100 דולר בשקלים") also reads left to right.
-  return { amount, from: codes[0], to: codes[1] };
+  if (t.length > 120 || isNegatedAsk(t) || !ASK.test(t)) return null;
+  const pair = currencies(t);
+  if (pair.length !== 2 || pair[0].code === pair[1].code) return null;
+  const [a, b] = pair;
+  const skeleton = t.slice(0, a.at) + " @ " + t.slice(a.end, b.at) + " @ " + t.slice(b.end);
+  const amounts = [...skeleton.matchAll(AMOUNT)];
+  if (amounts.length > 1) return null;
+  const n = amounts[0];
+  const before = n ? skeleton.slice(0, n.index) : "";
+  const after = n ? skeleton.slice(n.index + n[0].length) : "";
+  if (n && /[-−–]\s*$/.test(before)) return null;
+  const stripped = skeleton.replace(AMOUNT, " # ").replace(QUALIFIERS, " ");
+  if (!/^[\s@#/:=?→.,!?؟־-]+$/.test(stripped) || /[-−–]\s*#/.test(stripped)) return null;
+  let from = a.code, to = b.code;
+  if (n && [...before.matchAll(/@/g)].length === 1 && /^\s*@/.test(after) && /\bhow (?:many|much)\b/i.test(t)) [from, to] = [to, from];
+  else if (n && !/^\s*@/.test(after) && !/@\s*$/.test(before)) return null;
+  if (!n) return { amount: 1, from, to };
+  const unit = n[1]?.toLowerCase();
+  const scale = unit === "bn" || unit === "billion" || unit === "מיליארד" ? 1e9 : unit === "m" || unit === "million" || unit === "מיליון" ? 1e6 : unit ? 1e3 : 1;
+  const raw = (unit ? n[0].slice(0, -unit.length) : n[0]).trim();
+  const digits = /^\d+,\d{1,2}$/.test(raw) ? raw.replace(",", ".") : raw.replace(/[ ,\u00a0\u202f]/g, "");
+  const amount = Number(digits) * scale;
+  return Number.isFinite(amount) && amount > 0 ? { amount, from, to } : null;
 }
 
-export async function loadFx(req: FxRequest, fetcher: typeof fetch = fetch): Promise<FxResult | null> {
+export async function loadFx(req: FxRequest, fetcher: typeof fetch = fetch, now = new Date()): Promise<FxResult | null> {
   try {
-    const r = await fetcher(`https://api.frankfurter.dev/v1/latest?base=${req.from}&symbols=${req.to}`);
+    const r = await fetcher(`https://api.frankfurter.dev/v1/latest?base=${req.from}&symbols=${req.to}`, { signal: AbortSignal.timeout(8_000) });
     if (!r.ok) return null;
-    const j = (await r.json()) as { date?: string; rates?: Record<string, number> };
+    const j = (await r.json()) as { base?: string; date?: string; rates?: Record<string, number> };
     const rate = j.rates?.[req.to];
-    if (typeof rate !== "number" || !j.date) return null;
-    return { ...req, rate, date: j.date, result: req.amount * rate };
+    if (j.base !== req.from || typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0 || !isObservedIsoDay(j.date, now)) return null;
+    const result = req.amount * rate;
+    return Number.isFinite(result) && result > 0 ? { ...req, rate, date: j.date, result } : null;
   } catch { return null; }
 }

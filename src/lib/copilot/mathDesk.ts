@@ -73,19 +73,19 @@ class Parser {
     for (;;) { const c = this.peek(); if (c !== "+" && c !== "-") return v; this.i++; const r = this.term(); const before = `${fmt(v)} ${c} ${fmt(r)}`; v = c === "+" ? v + r : v - r; this.steps.push({ expr: before, value: v }); }
   }
   term(): number {
-    let v = this.pow();
+    let v = this.unary();
     for (;;) {
       const c = this.peek(); if (c !== "*" && c !== "/") return v; this.i++;
-      const r = this.pow(); if (c === "/" && r === 0) throw new Error("divide_by_zero");
+      const r = this.unary(); if (c === "/" && r === 0) throw new Error("divide_by_zero");
       const before = `${fmt(v)} ${c} ${fmt(r)}`; v = c === "*" ? v * r : v / r; this.steps.push({ expr: before, value: v });
     }
   }
   pow(): number {
-    const base = this.unary();
-    if (this.peek() === "^") { this.i++; const e = this.pow(); const v = Math.pow(base, e); this.steps.push({ expr: `${fmt(base)} ^ ${fmt(e)}`, value: v }); return v; }
+    const base = this.atom();
+    if (this.peek() === "^") { this.i++; const e = this.unary(); const v = Math.pow(base, e); this.steps.push({ expr: `${fmt(base)} ^ ${fmt(e)}`, value: v }); return v; }
     return base;
   }
-  unary(): number { const c = this.peek(); if (c === "-") { this.i++; return -this.unary(); } if (c === "+") { this.i++; return this.unary(); } return this.atom(); }
+  unary(): number { const c = this.peek(); if (c === "-") { this.i++; return -this.unary(); } if (c === "+") { this.i++; return this.unary(); } return this.pow(); }
   atom(): number {
     const c = this.peek();
     if (c === "(") { this.i++; const v = this.expr(); if (this.peek() !== ")") throw new Error("unparseable"); this.i++; return v; }

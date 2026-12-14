@@ -11,8 +11,8 @@ describe("fxDesk", () => {
     for (const q of ["what is a dollar cost average", "invest 500 dollars a month for 10 years", "hello", "100 USD"]) expect(parseFxRequest(q)).toBeNull();
   });
   it("loads a rate and handles failure", async () => {
-    const ok = (async () => ({ ok: true, json: async () => ({ date: "2026-09-30", rates: { ILS: 3 } }) })) as unknown as typeof fetch;
-    expect((await loadFx({ amount: 10, from: "USD", to: "ILS" }, ok))?.result).toBe(30);
+    const ok = (async () => ({ ok: true, json: async () => ({ base: "USD", date: "2026-09-30", rates: { ILS: 3 } }) })) as unknown as typeof fetch;
+    expect((await loadFx({ amount: 10, from: "USD", to: "ILS" }, ok, new Date("2026-10-01")))?.result).toBe(30);
     const bad = (async () => { throw new Error("x"); }) as unknown as typeof fetch;
     expect(await loadFx({ amount: 10, from: "USD", to: "ILS" }, bad)).toBeNull();
   });

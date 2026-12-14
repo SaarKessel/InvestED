@@ -16,7 +16,8 @@ const LOAN = /(?:loan|mortgage|הלוואה|משכנתא)/i;
 
 /** "loan of 200000 at 5% for 30 years" becomes the same pmt(...) expression a user could type. */
 export function loanExpression(text: string): string | null {
-  if (!LOAN.test(text)) return null;
+  if (!LOAN.test(text) || /\b(?:variable|adjustable|floating|interest-only|balloon)\b|ריבית משתנה|בלון|גרייס/i.test(text)) return null;
+  if (/[-−–]\s*\d+(?:\.\d+)?\s*(?:%|percent|per\s*cent|אחוזים|אחוז)/i.test(text)) return null;
   const pct = /(\d+(?:\.\d+)?)\s*(?:%|percent|per\s*cent|אחוזים|אחוז)/i.exec(text)?.[1];
   const TERM = /(\d+(?:\.\d+)?)\s*-?\s*(?:(years?|yrs?|שנה|שנים|שנות)|(months?|mos?|חודשים|חודשי|חודש))(?![a-zא-ת])|ל-?\s*(\d+)\s*שנ/i;
   const term = TERM.exec(text);

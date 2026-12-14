@@ -40,6 +40,8 @@ import { planQuestion, type Plan } from "@/lib/copilot/planner";
 import { calculateWithPrior, isArithmeticReference, verifiedScalar } from "@/lib/copilot/resultChaining";
 import { needsSingleCompany, type CompanyNewsResult, type QuoteResult } from "@/lib/copilot/companyDesk";
 import { symbolFromText } from "@/lib/copilot/dividendDesk";
+import { unsupportedFxRequest } from "@/lib/copilot/fxDesk";
+import { unsupportedWbRequest } from "@/lib/copilot/worldBankDesk";
 import { clarificationText, planExplicitRequest } from "@/lib/copilot/engineRelease";
 import { isUnknownAnswer, notKnownText } from "@/lib/copilot/groundedAnswer";
 import { allowsConceptEvidence, retrieve, type Passage } from "@/lib/search/retrieve";
@@ -411,6 +413,15 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
           }
         } }
       const d = decompose(text);
+      const unsupportedCountry = unsupportedWbRequest(text);
+      if (unsupportedCountry || (unsupportedFxRequest(text) && !d.tasks.every((task) => task.route === "fx"))) {
+        const he = /[א-ת]/.test(text);
+        const guidance = unsupportedCountry
+          ? (he ? "הכלי מציג סדרה שנתית עדכנית למדינה אחת ולמדד אחד, ולא יכול להבטיח שהשנה או ההשוואה שביקשתם זמינות. לא הצגתי נתון חלופי." : "This tool shows a recent annual series for one country and indicator. I can't verify the requested year or comparison here, so I haven't substituted a different statistic.")
+          : (he ? "כלי המטבעות מציג את שער הייחוס היומי האחרון להמרה אחת בין שני מטבעות. לא הצגתי שער חלופי לבקשה הזאת." : "The currency tool gives the latest daily reference rate for one amount and two currencies. I haven't substituted a different rate for this request.");
+        setMessages((current) => [...current, { role: "copilot", text: guidance }]);
+        return;
+      }
       if (shouldOrchestrate(text, d, planQuestion(text).route)) {
         const he = language === "he";
         if (d.tasks.some((task) => isDeepRequest(task.text))) {
@@ -828,7 +839,7 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
             {message.role === "copilot" && message.question && user && <button type="button" onClick={() => setSaved(toggleSaved(user.id, message.question!, message.text))} aria-pressed={isSaved(saved, message.question, message.text)} className="mt-2 ms-3 inline-flex items-center gap-1 text-[11px] text-muted-foreground opacity-70 hover:opacity-100">{isSaved(saved, message.question, message.text) ? t("saved_done") : t("saved_do")}</button>}
             {message.fromFile && <p className="mt-2 text-[11px] text-muted-foreground">{t("file_label")}</p>}
             {message.role === "copilot" && message.question && <ChatAlsoAsked question={message.question} answer={message.text} />}
-            {message.role === "copilot" && message.question && message.response?.intent === "educational_question" && !isUnknownAnswer(message.response.text) && message.response.text !== notKnownText(questionLang(message)) && !isAdviceRefusal(message.response.text) && <ChatConceptPractice key={message.question} question={message.question} />}
+            {message.role === "copilot" && message.question && (message.response?.intent === "educational_question" || message.response?.intent === "strategy_question") && !isUnknownAnswer(message.response.text) && message.response.text !== notKnownText(questionLang(message)) && !isAdviceRefusal(message.response.text) && <ChatConceptPractice key={message.question} question={message.question} />}
             {message.role === "copilot" && message.question && <ChatRelated question={message.question} onAsk={(q) => void send(q)} />}
             {message.role === "copilot" && message.question && <FeedbackButtons question={message.question} knowledgeIds={(message.knowledge ?? []).map((k) => k.id)} lang={response?.language ?? "en"} />}
             </div>
