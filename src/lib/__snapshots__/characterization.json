@@ -587,10 +587,8 @@
  },
  {
   "q": "Israel inflation 2020-2025",
-  "route": "wb",
-  "tools": [
-   "wb"
-  ],
+  "route": "copilot",
+  "tools": [],
   "intent": "general",
   "engines": [
    "education"
