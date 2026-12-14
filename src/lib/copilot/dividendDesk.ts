@@ -90,23 +90,26 @@ export function parseDividendRequest(text: string, contextSymbol: string | null 
 }
 
 const DAY = 86400000;
+const isCalendarDate = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+  && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const r4 = (n: number) => Math.round(n * 1e4) / 1e4;
 
 /** Pure: turn the payment list and price into the card data. `now` is injected so tests are deterministic. */
 export function summarizeDividends(req: DividendRequest, d: { name: string; currency: string; price: number | null; priceAsOf: string | null; dividends: DividendPayment[] }, now: Date): DividendResult {
-  const payments = [...d.dividends].sort((a, b) => a.date.localeCompare(b.date));
   const nowMs = now.getTime();
+  const payments = d.dividends.filter(p => p && isCalendarDate(p.date) && Date.parse(p.date) <= nowMs && Number.isFinite(p.amount) && p.amount > 0).sort((a, b) => a.date.localeCompare(b.date));
+  const paidDates = [...new Set(payments.map(p => p.date))];
   const t12 = payments.filter((p) => nowMs - Date.parse(p.date) <= 365 * DAY && Date.parse(p.date) <= nowMs);
   const trailing = r4(t12.reduce((s, p) => s + p.amount, 0));
   const trailingYieldPct = d.price && trailing > 0 ? Math.round((trailing / d.price) * 1e4) / 100 : null;
   let estimate: DividendEstimate | null = null;
   let stopped = false;
-  if (payments.length >= 2) {
+  if (paidDates.length >= 2) {
     const last = payments[payments.length - 1];
     const lastMs = Date.parse(last.date);
-    const window = payments.slice(-5);
-    const gaps = window.slice(1).map((p, i) => (Date.parse(p.date) - Date.parse(window[i].date)) / DAY).sort((a, b) => a - b);
+    const window = paidDates.slice(-5);
+    const gaps = window.slice(1).map((date, i) => (Date.parse(date) - Date.parse(window[i])) / DAY).sort((a, b) => a - b);
     const gap = gaps[Math.floor(gaps.length / 2)];
     const perYear = gap < 45 ? 12 : gap < 135 ? 4 : gap < 250 ? 2 : 1;
     const interval = 365 / perYear;
@@ -117,7 +120,7 @@ export function summarizeDividends(req: DividendRequest, d: { name: string; curr
       while (next < nowMs) next += gap * DAY;
       estimate = { perYear, lastAmount: last.amount, annualPerShare: annual, nextDateApprox: iso(next), yieldPct: d.price ? Math.round((annual / d.price) * 1e4) / 100 : null };
     }
-  } else if (payments.length === 1 && nowMs - Date.parse(payments[0].date) > 400 * DAY) stopped = true;
+  } else if (paidDates.length === 1 && nowMs - Date.parse(payments[0].date) > 400 * DAY) stopped = true;
   return { ...req, name: d.name, currency: d.currency, price: d.price, priceAsOf: d.priceAsOf, payments, recent: payments.slice(-8).reverse(), trailing12mPerShare: trailing, trailing12mCount: t12.length, trailingYieldPct, estimate, stopped, asOf: iso(nowMs) };
 }
 
@@ -125,10 +128,11 @@ export async function loadDividends(req: DividendRequest, fetcher: typeof fetch 
   try {
     const r = await fetcher(`/api/dividends?symbol=${encodeURIComponent(req.symbol)}`);
     if (!r.ok) return null;
-    const j = (await r.json()) as { data?: { name?: unknown; currency?: unknown; price?: unknown; priceAsOf?: unknown; dividends?: unknown } };
+    const j = (await r.json()) as { data?: { symbol?: unknown; name?: unknown; currency?: unknown; price?: unknown; priceAsOf?: unknown; dividends?: unknown } };
     const d = j.data;
-    if (!d || !Array.isArray(d.dividends)) return null;
-    const dividends = (d.dividends as DividendPayment[]).filter((p) => p && typeof p.date === "string" && typeof p.amount === "number" && p.amount > 0 && Number.isFinite(p.amount));
-    return summarizeDividends(req, { name: typeof d.name === "string" ? d.name : req.symbol, currency: typeof d.currency === "string" ? d.currency : "USD", price: typeof d.price === "number" ? d.price : null, priceAsOf: typeof d.priceAsOf === "string" ? d.priceAsOf : null, dividends }, now);
+    if (!d || d.symbol !== req.symbol || typeof d.currency !== "string" || !/^[A-Za-z]{3}$/.test(d.currency) || !Array.isArray(d.dividends)) return null;
+    const dividends = (d.dividends as DividendPayment[]).filter((p) => p && isCalendarDate(p.date) && Date.parse(p.date) <= now.getTime() && p.amount > 0 && Number.isFinite(p.amount));
+    if (d.dividends.length && !dividends.length) return null;
+    return summarizeDividends(req, { name: typeof d.name === "string" ? d.name : req.symbol, currency: d.currency, price: typeof d.price === "number" && Number.isFinite(d.price) && d.price > 0 ? d.price : null, priceAsOf: isCalendarDate(d.priceAsOf) && Date.parse(d.priceAsOf) <= now.getTime() ? d.priceAsOf : null, dividends }, now);
   } catch { return null; }
 }

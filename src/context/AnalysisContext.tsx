@@ -13,7 +13,7 @@ import { createConversationSession, type ConversationSession, type TurnResolutio
 import { processAIMessage, type AIConversationTurn } from "@/lib/aiConversationService";
 import { rewordBudgetMs } from "@/lib/copilot/levels";
 import { groundAnswer, isUnknownAnswer } from "@/lib/copilot/groundedAnswer";
-import { acceptRephrase, getProvider } from "@/lib/ai/provider";
+import { resolveVerifiedRephrase, getProvider } from "@/lib/ai/provider";
 import type { GatewayTurn } from "@/lib/copilot/gatewayPrompt";
 import { investorProfileFromResult } from "@/lib/aiConversationService";
 
@@ -36,7 +36,6 @@ export interface AnalysisContextValue {
 
   askCopilot: (data: string, botId?: string, context?: GatewayTurn[]) => Promise<AIConversationTurn>;
   /** Progressive rephrase text while the AI gateway streams; "" when idle. */
-  streamingText: string;
 
   copilotTurn: AIConversationTurn | null;
 
@@ -80,7 +79,6 @@ export function AnalysisProvider({
 
 
   const [isAnalyzing,setIsAnalyzing] = useState(false);
-  const [streamingText,setStreamingText] = useState("");
   const [clarification,setClarification] = useState<string | null>(null);
   const [lastResolution,setLastResolution] = useState<TurnResolution | null>(null);
   const [copilotTurn,setCopilotTurn] = useState<AIConversationTurn | null>(null);
@@ -96,24 +94,7 @@ export function AnalysisProvider({
     const grounded = found?.kind === "grounded" ? found : null;
     if (grounded) turn.response = { ...turn.response, text: grounded.text };
     if (!grounded && !isUnknownAnswer(turn.response.text) && !turn.clarification && turn.response.text) {
-      const provider = getProvider(undefined);
-      let rephrased: string | null = null;
-      if (provider.rephraseStream) {
-        // Stream mode: chunks surface progressively; the commit still waits
-        // for the server verdict and passes the client-side number check,
-        // now with the server-tool facts added as accepted sources.
-        const contextSources = (context ?? []).flatMap((t) => [t.q, t.a]);
-        const streamed = await provider.rephraseStream(data, replyLanguage, turn.response, {
-          botId,
-          timeoutMs: rewordBudgetMs() + 7_000,
-          onChunk: (acc) => setStreamingText(acc),
-          context,
-        });
-        setStreamingText("");
-        if (streamed) rephrased = acceptRephrase(streamed.text, data, turn.response, [...streamed.acceptedFacts, ...contextSources]);
-      } else {
-        rephrased = acceptRephrase(await provider.rephrase(data, replyLanguage, turn.response, rewordBudgetMs()), data, turn.response);
-      }
+      const rephrased = await resolveVerifiedRephrase(getProvider(undefined), data, replyLanguage, turn.response, rewordBudgetMs(), { botId, context });
       if (rephrased) turn.response = { ...turn.response, text: rephrased };
     }
     setLastResolution(turn.resolution);
@@ -125,7 +106,7 @@ export function AnalysisProvider({
 
   const askCopilot = async (data: string, botId?: string, context?: GatewayTurn[]) => {
     setIsAnalyzing(true);
-    try { return await runTurn(data, false, replyLanguageFor(data, language === "he" ? "he" : "en"), botId, context); } finally { setIsAnalyzing(false); setStreamingText(""); }
+    try { return await runTurn(data, false, replyLanguageFor(data, language === "he" ? "he" : "en"), botId, context); } finally { setIsAnalyzing(false); }
   };
 
   const analyze = async (data:string) => {
@@ -191,7 +172,6 @@ export function AnalysisProvider({
 
         isAnalyzing,
 
-        streamingText,
 
       }}
 

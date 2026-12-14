@@ -15,11 +15,29 @@ const EXPLAIN = /^(?:(?:please\s+)?(?:explain\b|what (?:is|are)\b)|(?:הסבר(?
 const FX_CUE = /^(?:(?:please\s+)?(?:convert|exchange)\b|(?:המר(?:י|ו)?|תמיר(?:י|ו)?)(?=\s))/i;
 const DEPENDENCY = /\b(?:that|the previous|the first|the second|the above|the resulting|the converted|the calculated)\s+(?:answer|amount|figure|number|value|result|total|balance|rate)\b|^(?:(?:then\s+)?(?:double|halve)\s+it\b)|(?:אותו|את התוצאה|את הסכום)\s*(?:שקיבלנו|הקודם|הקודמת|הזה|הזאת)|(?:הכפל|חלק|הוסף|הוסיפי|תוסיף|תוסיפי)(?:י|ו)?\s+.{0,35}(?:לתוצאה|לסכום)|(?:הכפל|חלק)(?:י|ו)?\s+את (?:התוצאה|הסכום)/i;
 const ADVICE = /\b(?:should I|what should|recommend(?:ation)?|tell me (?:which|what) to|best (?:stock|fund|investment)|guarantee)\b|כדאי לי|ממליצ|מה לקנות|מה למכור|מובטח/i;
+const COMPANY_ROUTE = new Set<Plan["route"]>(["quote", "companynews", "dividends"]);
+const COMPANY_CONNECTOR = /\s*,?\s+and\s+|\s+ו(?=מה\s|מהו\s|מהי\s|כמה\s|החדשות\s|המחיר\s|הדיבידנד\s)/gi;
+const COMPARE = /\b(?:compare|versus|vs\.?|difference between)\b|השוו|השווא|לעומת/i;
+/** Bare conjunctions split only when both sides independently specify a company-data task. */
+function splitCompanyRequests(part: string, context: string | null, depth = 0): string[] {
+  if (COMPARE.test(part) || depth >= MAX_TASKS) return [part];
+  for (const hit of [...part.matchAll(COMPANY_CONNECTOR)].slice(0, 8)) {
+    const left = part.slice(0, hit.index).trim();
+    const right = part.slice(hit.index + hit[0].length).trim();
+    const a = planQuestion(left, context);
+    if (!COMPANY_ROUTE.has(a.route)) continue;
+    const ctx = a.quote?.symbol ?? a.companynews?.symbol ?? a.dividends?.symbol ?? null;
+    const parts = splitCompanyRequests(right, ctx, depth + 1);
+    if (COMPANY_ROUTE.has(planQuestion(parts[0], ctx).route)) return [left, ...parts];
+  }
+  return [part];
+}
 const EXPLICIT_SEPARATOR = /[;\n]|[.!?؟]\s|\b(?:and then|and also|then|after that|also)\b|(?:^|\s)(?:ואז|וגם|אחר כך)(?=\s|$)/i;
 
 export function planExplicitRequest(text: string, contextSymbol: string | null = null): EngineReleasePlan | null {
-  if (text.length > 1800 || !EXPLICIT_SEPARATOR.test(text) || isNegatedAsk(text) || ADVICE.test(text)) return null;
-  const parts = splitParts(text);
+  if (text.length > 1800 || isNegatedAsk(text) || ADVICE.test(text)) return null;
+  const wholeParts = EXPLICIT_SEPARATOR.test(text) ? splitParts(text) : [text];
+  const parts = wholeParts.flatMap((part) => splitCompanyRequests(part, contextSymbol));
   if (parts.length < 2) return null;
   const steps: EngineStep[] = [];
   let deskCount = 0;

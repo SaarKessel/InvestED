@@ -25,13 +25,17 @@ export function parseYahooDividends(json: unknown, symbol: string): DividendPayl
     | { meta?: Record<string, unknown>; events?: { dividends?: Record<string, { amount?: unknown; date?: unknown }> } } | undefined;
   if (!result?.meta) return null;
   const m = result.meta;
+  if (typeof m.currency !== "string" || !/^[A-Za-z]{3}$/.test(m.currency)) return null;
+  const reportedSymbol = typeof m.symbol === "string" ? cleanSymbol(m.symbol) : null;
+  if (typeof m.symbol === "string" && reportedSymbol?.replace(".", "-") !== symbol.replace(".", "-")) return null;
+  const timestamp = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0 && v * 1000 <= 8.64e15;
   const divs = Object.values(result.events?.dividends ?? {})
-    .filter((d) => typeof d.amount === "number" && d.amount > 0 && typeof d.date === "number")
+    .filter((d) => d && typeof d.amount === "number" && Number.isFinite(d.amount) && d.amount > 0 && timestamp(d.date))
     .map((d) => ({ date: new Date((d.date as number) * 1000).toISOString().slice(0, 10), amount: d.amount as number }))
     .sort((a, b) => a.date.localeCompare(b.date));
-  const price = typeof m.regularMarketPrice === "number" && m.regularMarketPrice > 0 ? m.regularMarketPrice : null;
-  const t = typeof m.regularMarketTime === "number" ? new Date(m.regularMarketTime * 1000).toISOString().slice(0, 10) : null;
-  return { symbol, name: typeof m.longName === "string" ? m.longName : typeof m.shortName === "string" ? m.shortName : symbol, currency: typeof m.currency === "string" ? m.currency : "USD", price, priceAsOf: t, dividends: divs };
+  const price = typeof m.regularMarketPrice === "number" && Number.isFinite(m.regularMarketPrice) && m.regularMarketPrice > 0 ? m.regularMarketPrice : null;
+  const t = timestamp(m.regularMarketTime) ? new Date((m.regularMarketTime as number) * 1000).toISOString().slice(0, 10) : null;
+  return { symbol, name: typeof m.longName === "string" ? m.longName : typeof m.shortName === "string" ? m.shortName : symbol, currency: m.currency, price, priceAsOf: t, dividends: divs };
 }
 
 export default async function handler(req: Req, res: Res) {

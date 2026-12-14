@@ -42,3 +42,12 @@ export function acceptRephrase(rephrased: string | null, question: string, respo
   const { ok } = verifyNumbers(rephrased, [response.text, JSON.stringify(response), question, ...extraSources]);
   return ok ? rephrased : null;
 }
+
+/** The UI sees only the final, checked result. Conversation history guides phrasing, not current facts. */
+export async function resolveVerifiedRephrase(provider: AIProvider, question: string, language: ConversationLanguage, response: CopilotResponse, timeoutMs: number, options: Pick<StreamRephraseOptions, "botId" | "context"> = {}): Promise<string | null> {
+  try {
+    if (!provider.rephraseStream) return acceptRephrase(await provider.rephrase(question, language, response, timeoutMs, options.context), question, response);
+    const result = await provider.rephraseStream(question, language, response, { ...options, timeoutMs: timeoutMs + 7_000 });
+    return result?.ok ? acceptRephrase(result.text, question, response, result.acceptedFacts) : null;
+  } catch { return null; }
+}

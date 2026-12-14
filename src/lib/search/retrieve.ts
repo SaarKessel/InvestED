@@ -23,9 +23,17 @@ function docs(): Doc[] {
   }).filter((d) => d.text.en || d.text.he);
   return cache;
 }
+/** A concept definition cannot supply values for an owned portfolio or an explicitly current metric. */
+export function allowsConceptEvidence(question: string): boolean {
+  const personal = /\b(?:my|our) (?:own )?(?:portfolio|account|holdings|positions|investments)\b|(?:התיק|החשבון|ההשקעות|ההחזקות|הפוזיציות) (?:שלי|שלנו)/i;
+  const asksValue = /\b(?:what is|how much|calculate|compute|current|today|now|latest)\b|מה(?:ו|י)?\s|כמה|חשב|היום|כרגע|עכשיו|נוכחי/i;
+  const explicitlyEducational = /\b(?:how (?:do|can|should) i (?:calculate|measure|interpret)|example|definition|what does .* mean)\b|איך (?:מחשבים|לחשב|מודדים)|דוגמה|הגדרה|מה המשמעות/i;
+  return !personal.test(question) || !asksValue.test(question) || explicitlyEducational.test(question);
+}
 const K1 = 1.5, B = 0.75;
 /** Top passages for a question, best first. Scores are relative, not probabilities. Returns nothing when no word matches. */
 export function retrieve(question: string, lang: "he" | "en", limit = 3): Passage[] {
+  if (!allowsConceptEvidence(question)) return [];
   const q = [...new Set(tok(question))];
   if (!q.length) return [];
   const all = docs().filter((d) => d.text[lang]);

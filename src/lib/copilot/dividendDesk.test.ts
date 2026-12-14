@@ -55,7 +55,7 @@ describe("summarizeDividends", () => {
 describe("loadDividends", () => {
   const ok = (body: unknown) => (async () => ({ ok: true, json: async () => body })) as unknown as typeof fetch;
   it("maps the server payload", async () => {
-    const r = await loadDividends({ symbol: "AAPL", shares: null, focus: "history" }, ok({ data: { ...base, dividends: q(["2026-05-11", "2026-08-10"]) } }), NOW);
+    const r = await loadDividends({ symbol: "AAPL", shares: null, focus: "history" }, ok({ data: { ...base, symbol: "AAPL", dividends: q(["2026-05-11", "2026-08-10"]) } }), NOW);
     expect(r?.payments).toHaveLength(2);
   });
   it("returns null on failure or bad shape", async () => {

@@ -22,7 +22,7 @@ export function needsSingleCompany(text: string): boolean {
     && matchCompany(text).ambiguous;
 }
 
-const CONTEXT_ONLY = /^(?:and\s+)?(?:(?:what(?:'s| is)\s+)?(?:the\s+)?(?:price|quote|news|headlines|news summary|latest news)(?:\s+(?:now|today|for it|for that company))?|(?:what(?:'s| is) new))(?:[?!.]*)$|^(?:ו?כמה |ו?מה |ו?תני לי )?(?:(?:ה)?מחיר|(?:ה)?שער|(?:ה)?חדשות|(?:סיכום|תקציר) חדשות|כמה עולה|כמה שווה|מה חדש)(?: (?:כרגע|עכשיו|היום|שלה|שלו))?[?!.]*$/i;
+const CONTEXT_ONLY = /^(?:and\s+)?(?:(?:what(?:'s| is| are)\s+)?(?:the\s+)?(?:price|quote|news summary|(?:latest\s+)?(?:news|headlines))(?:\s+(?:now|today|(?:for|about|on) (?:it|that company|this company)))?|(?:what(?:'s| is) new))(?:[?!.]*)$|^(?:ו?כמה |ו?מה |ו?תני לי )?(?:(?:ה)?מחיר|(?:ה)?שער|(?:ה)?חדשות|(?:סיכום|תקציר) חדשות|כמה עולה|כמה שווה|מה חדש)(?: (?:כרגע|עכשיו|היום|שלה|שלו))?[?!.]*$/i;
 
 export function parseCompanyAsk(text: string, contextSymbol: string | null = null): CompanyAsk | null {
   const t = text.trim();

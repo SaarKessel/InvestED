@@ -41,7 +41,8 @@ export function splitStreamTrailer(raw: string): StreamedRephrase {
     const end = raw.indexOf("]]", start + FACTS_MARKER.length);
     if (end !== -1) {
       try {
-        const decoded: unknown = JSON.parse(Buffer.from(raw.slice(start + FACTS_MARKER.length, end), "base64").toString("utf8"));
+        const bytes = Uint8Array.from(atob(raw.slice(start + FACTS_MARKER.length, end)), (ch) => ch.charCodeAt(0));
+        const decoded: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
         if (Array.isArray(decoded)) acceptedFacts = decoded.filter((f): f is string => typeof f === "string");
       } catch { acceptedFacts = []; }
     }

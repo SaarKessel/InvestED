@@ -42,7 +42,7 @@ import { needsSingleCompany, type CompanyNewsResult, type QuoteResult } from "@/
 import { symbolFromText } from "@/lib/copilot/dividendDesk";
 import { clarificationText, planExplicitRequest } from "@/lib/copilot/engineRelease";
 import { isUnknownAnswer, notKnownText } from "@/lib/copilot/groundedAnswer";
-import { retrieve, type Passage } from "@/lib/search/retrieve";
+import { allowsConceptEvidence, retrieve, type Passage } from "@/lib/search/retrieve";
 import { critique, findConflicts } from "@/lib/intelligence/critique";
 import { describePlan, decompose } from "@/lib/copilot/decompose";
 import { recordTrace } from "@/lib/intelligence/traceStore";
@@ -109,7 +109,7 @@ interface Message { ledger?: LedgerResult | null; dividends?: DividendResult | n
 export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { workstation?: boolean; onHomeEngage?: () => void; homeTint?: string } = {}) {
   const { t, language, setLanguage } = useLanguage();
   const { setTheme } = useTheme();
-  const { askCopilot, isAnalyzing, reset, streamingText } = useAnalysis();
+  const { askCopilot, isAnalyzing, reset } = useAnalysis();
   const botIdRef = useRef<string | undefined>(undefined);
   const historyRef = useRef<{ q: string; a: string }[]>([]);
   const navigate = useNavigate();
@@ -316,7 +316,7 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
       if (historyQueue.current.id === id) clearConversation();
     } catch { /* ignore */ }
   }
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); }, [messages, isAnalyzing, streamingText]);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: "end", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); }, [messages, isAnalyzing]);
 
   const exportable = () => messages.filter((m) => m.text).map((m) => ({ role: m.role, text: m.text }));
   function exportCsv() { downloadText("invested-chat.csv", "text/csv;charset=utf-8", toCsv(exportable(), language === "he" ? "he" : "en")); }
@@ -712,7 +712,7 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
     try {
       const turn = await askCopilot(text, botIdRef.current, historyRef.current);
       let knowledge: KnowledgeItem[] = [];
-      if (wantsKnowledgeLookup(turn.response.intent)) {
+      if (wantsKnowledgeLookup(turn.response.intent) && allowsConceptEvidence(text)) {
         knowledge = await searchKnowledge(text);
         if (!knowledge.length) void recordGap(text, turn.response.language, "no_hit");
       }
@@ -835,8 +835,7 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
           </div>;
         })}
         {toolOpen && !workstation && <ChatToolPanel />}
-        {streamingText && <div className="rounded-2xl bg-muted/60 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap">{streamingText}<span className="animate-pulse">▍</span></div>}
-        {(isAnalyzing || fileBusy || isExplicitBusy) && !streamingText && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader variant="arc" size={16} label={null} className="shrink-0" />{t("copilot_working")}</div>}
+        {(isAnalyzing || fileBusy || isExplicitBusy) && <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader variant="arc" size={16} label={null} className="shrink-0" />{t("copilot_working")}</div>}
         <div ref={endRef} className="scroll-mb-48" aria-hidden="true" />
       </div>
       {talk && <VoiceOrb homeTint={homeTint} accent={(() => { const last = [...messages].reverse().find((m) => m.role === "user"); return getAgent(last?.agent?.id ?? pickedAgent)?.color ?? null; })()} state={speakingIdx !== null ? "speaking" : isAnalyzing ? "thinking" : listening ? "listening" : (voiceError || speechNote || !SpeechCtor) ? "error" : "idle"} onClose={toggleTalk} onTapOrb={() => { if (speakingIdx !== null) { stopSpeaking(); setSpeakingIdx(null); } else toggleVoice(); }} onStopSpeech={() => { stopSpeaking(); setSpeakingIdx(null); }} speechLang={orbLang} onLang={changeVoiceLang} heard={heard} reply={(() => { const last = [...messages].reverse().find((m) => m.role === "copilot"); return last ? cleanForSpeech(last.text).slice(0, 280) : ""; })()} note={dotNeedsSignIn ? t("dot_signin_note") : speechNote === "no_voice" ? t("speak_no_voice") : speechNote === "unsupported" ? t("speak_unsupported") : voiceNote} code={voiceError ? voiceCode : null} trace={voiceError ? voiceTrace : undefined} />}
