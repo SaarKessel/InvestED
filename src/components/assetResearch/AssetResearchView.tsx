@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Search, RefreshCw, GitCompareArrows, Bot, Database } from "lucide-react";
 import { useLanguage } from "@/context/languageContext";
 import { fetchMarketAssetBySymbol } from "@/lib/marketData";
 import { researchAsset, type AssetResearch } from "@/lib/research/assetResearchEngine";
 import { useAnalysis } from "@/context/useAnalysis";
-import { indicatorLabel, researchCodeLabel } from "@/lib/research/researchLabels";
+import { researchCodeLabel } from "@/lib/research/researchLabels";
 import { InvestmentDebateSection } from "./InvestmentDebateSection";
 import { ScenarioBriefSection } from "./ScenarioBriefSection";
 import { PersonaLensSection } from "./PersonaLensSection";
 import { ResearchCompanyNews } from "./ResearchCompanyNews";
 import { ResearchComparison } from "./ResearchComparison";
 import { ResearchHistoryChart } from "./ResearchHistoryChart";
+import { StockFundamentals, StockIndicators } from "./StockDataPanels";
 
 const unavailable = (language: string) => language === "he" ? "הנתונים אינם זמינים" : "Data unavailable";
 const formattedTimestamp = (timestamp: string | null, language: string) => {
@@ -22,7 +23,9 @@ const formattedTimestamp = (timestamp: string | null, language: string) => {
 };
 export function AssetResearchView() {
   const { language, t } = useLanguage(); const { askCopilot } = useAnalysis();
-  const initialSymbol = (useLocation().state as { symbol?: string } | null)?.symbol;
+  const location = useLocation();
+  const linked = new URLSearchParams(location.search).get('symbol');
+  const initialSymbol = linked && /^[A-Z0-9.^=-]{1,14}$/i.test(linked) ? linked : (location.state as { symbol?: string } | null)?.symbol;
   const [query, setQuery] = useState(initialSymbol ?? "NVDA"); const [research, setResearch] = useState<AssetResearch | null>(null);
   const [loading, setLoading] = useState(false); const [error, setError] = useState(false);
   const [ai, setAi] = useState<{ status: "idle" | "loading" | "ready" | "error"; text?: string }>({ status: "idle" });
@@ -31,14 +34,13 @@ export function AssetResearchView() {
   const pendingAsk = useRef<number | null>(null);
   useEffect(() => () => { revision.current += 1; }, []);
 
-  async function load(event?: React.FormEvent) {
-    event?.preventDefault();
-    const requested = query.trim();
+  const loadSymbol = useCallback(async (symbol: string) => {
+    const requested = symbol.trim();
     if (!requested) return;
     const id = ++revision.current;
     setLoading(true); setError(false); setResearch(null); setComparing(false); setAi({ status: "idle" });
     try {
-      const result = await researchAsset(requested, { fetchAsset: fetchMarketAssetBySymbol });
+      const result = await researchAsset(requested, { fetchAsset: symbol => fetchMarketAssetBySymbol(symbol, undefined, undefined, { allowSimulated: false }) });
       if (id !== revision.current) return;
       if (!result) setError(true);
       else setResearch(result);
@@ -47,7 +49,11 @@ export function AssetResearchView() {
     } finally {
       if (id === revision.current) setLoading(false);
     }
-  }
+  }, []);
+  useEffect(() => {
+    if (initialSymbol) { setQuery(initialSymbol); void loadSymbol(initialSymbol); }
+  }, [initialSymbol, loadSymbol]);
+  function load(event?: React.FormEvent) { event?.preventDefault(); void loadSymbol(query); }
 
   async function ask() {
     if (!research || loading || pendingAsk.current === revision.current) return;
@@ -74,15 +80,23 @@ export function AssetResearchView() {
     {error && <div role="alert" className="flex items-center justify-between rounded-xl border border-destructive/30 bg-destructive/10 p-4"><span>{t("research_error")}</span><button onClick={() => load()} className="inline-flex items-center gap-2 underline"><RefreshCw className="h-4 w-4" />{t("research_retry")}</button></div>}
     {!research && !error && !loading && <div className="rounded-2xl border border-dashed border-border p-10 text-center text-muted-foreground">{t("research_empty")}</div>}
     {research && <>
-      <section className="orbit-quote rounded-2xl border border-border bg-card p-5 shadow-sm" aria-labelledby="asset-title">
-        <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-sm font-bold text-primary">{researchCodeLabel("asset", research.assetType as "stock" | "etf" | "fund" | "index" | "unknown", language)}</p><h2 id="asset-title" className="text-2xl font-extrabold">{research.name} <span dir="ltr">({research.symbol})</span></h2><p className="mt-2 text-xs text-muted-foreground"><Database className="me-1 inline h-3.5 w-3.5" />{researchCodeLabel("source", research.provenance.source, language)} · {t(`copilot_freshness_${research.provenance.freshness}`, research.provenance.freshness)} · <time dateTime={research.provenance.timestamp ?? undefined}>{formattedTimestamp(research.provenance.timestamp, language)}</time></p></div><div className="orbit-price text-end"><p className="text-3xl font-black tabular-nums" dir="ltr">{research.quote.price.toFixed(2)} {research.quote.currency ?? ""}</p>{research.quote.changeKnown ? <p className={research.quote.changePercent >= 0 ? "text-emerald-600" : "text-destructive"} dir="ltr">{research.quote.changePercent >= 0 ? "+" : ""}{research.quote.changePercent.toFixed(2)}%</p> : <p className="text-sm text-muted-foreground">{t("research_change_unavailable")}</p>}<p className="text-xs text-muted-foreground">{research.provenance.isMock ? t("research_simulated") : t("research_latest")}</p></div></div>
-        <dl className="orbit-quote-facts mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">{[[t("research_previous"),research.quote.previousClose],[t("research_volume"),research.quote.volume?.toLocaleString(language === "he" ? "he-IL" : "en-US")],[t("research_status"),researchCodeLabel("status", research.quote.marketStatus as "open" | "closed" | "pre_market" | "after_hours" | "unknown", language)],[t("research_freshness"),t(`copilot_freshness_${research.provenance.freshness ?? "unavailable"}`, research.provenance.freshness)]].map(([label,value])=><div className="rounded-xl bg-muted/50 p-3" key={String(label)}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 font-bold" dir={typeof value === "number" ? "ltr" : undefined}>{value ?? unavailable(language)}</dd></div>)}</dl>
+      <section className="orbit-quote rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="asset-title" data-testid="stock-overview">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0"><p className="text-xs font-bold text-primary">{researchCodeLabel("asset", research.assetType as "stock" | "etf" | "fund" | "index" | "unknown", language)}</p><h2 id="asset-title" className="mt-1 text-xl font-extrabold sm:text-2xl">{research.name} <bdi>({research.symbol})</bdi></h2>
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground" data-testid="stock-provenance"><Database className="h-3.5 w-3.5" aria-hidden="true"/><span>{researchCodeLabel("source", research.provenance.source, language)}</span><span>·</span><span>{t(`copilot_freshness_${research.provenance.freshness}`, research.provenance.freshness)}</span><span>·</span><span>{language === 'he' ? 'זמן הציטוט' : 'Quote time'}: <time dateTime={research.provenance.timestamp ?? undefined}><bdi>{formattedTimestamp(research.provenance.timestamp, language)}</bdi></time>{research.provenance.timestamp && <span> ({language === 'he' ? 'שעון ישראל' : 'Israel time'})</span>}</span></p>
+          </div>
+          <div className="orbit-price text-end"><p className="text-xs text-muted-foreground">{research.provenance.isMock ? t("research_simulated") : t("research_latest")}</p><p className="mt-1 text-3xl font-black tabular-nums"><bdi>{research.quote.price.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})} {research.quote.currency ?? ''}</bdi></p>
+            {research.quote.changeKnown && Number.isFinite(research.quote.changePercent) ? <p className="stock-chart-summary stock-trend-ink mt-1 text-xs font-bold" data-trend={research.quote.changePercent > 0 ? 'up' : research.quote.changePercent < 0 ? 'down' : 'flat'}><bdi>{research.quote.changePercent > 0 ? '+' : ''}{research.quote.changePercent.toFixed(2)}%</bdi> · {language === 'he' ? 'שינוי לפי הספק' : 'Provider-reported change'}</p> : <p className="mt-1 text-xs text-muted-foreground">{t("research_change_unavailable")}</p>}
+          </div>
+        </div>
+        <dl className="orbit-quote-facts mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">{[[t("research_previous"),research.quote.previousClose === null ? null : research.quote.previousClose.toLocaleString('en-US',{maximumFractionDigits:2}),language==='he'?'מחיר הסגירה הקודם שדווח':'Previous close as reported'],[t("research_volume"),research.quote.volume?.toLocaleString(language === "he" ? "he-IL" : "en-US"),language==='he'?'מספר היחידות שנסחרו':'Number of units traded'],[t("research_status"),researchCodeLabel("status", research.quote.marketStatus as "open" | "closed" | "pre_market" | "after_hours" | "unknown", language),language==='he'?'כפי שדווח אצל הספק':'As reported by the provider']].map(([label,value,help])=><div className="rounded-xl bg-muted/40 p-2.5 sm:p-3" key={String(label)}><dt className="text-xs font-semibold text-muted-foreground">{label}</dt><dd className="mt-1 text-sm font-bold"><bdi>{value ?? unavailable(language)}</bdi></dd><dd className="mt-1 text-xs text-muted-foreground">{help}</dd></div>)}</dl>
       </section>
-      <section className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <div className="orbit-chart-card min-w-0 rounded-2xl border border-border bg-card p-5"><h3 className="mb-4 text-lg font-bold">{t("research_history")}</h3><ResearchHistoryChart history={research.history} currency={research.quote.currency}/></div>
-        <div className="rounded-2xl border border-border bg-card p-5"><h3 className="mb-4 text-lg font-bold">{t("research_indicators")}</h3><dl className="space-y-3">{Object.entries(research.indicators).map(([key,item])=><div key={key} className="flex items-center justify-between border-b border-border pb-2"><dt className="uppercase text-xs font-bold">{indicatorLabel(key, language)}</dt><dd dir="ltr">{item.status === "available" ? typeof item.value === "object" ? (item.value as { macd: number }).macd : item.value : unavailable(language)}</dd></div>)}</dl></div>
+      <section className="grid gap-4 min-[980px]:grid-cols-[1.65fr_1fr]">
+        <section className="orbit-chart-card min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5" aria-labelledby="stock-chart-title"><h3 id="stock-chart-title" className="mb-3 text-base font-bold">{t("research_history")}</h3>{research.provenance.isMock ? <p className="text-sm text-muted-foreground">{unavailable(language)}</p> : <ResearchHistoryChart key={research.symbol} history={research.history} currency={research.quote.currency}/>}</section>
+        <StockIndicators research={research}/>
       </section>
-      <section className="grid gap-4 md:grid-cols-2"><div className="rounded-2xl border border-border bg-card p-5"><h3 className="font-bold">{t("research_fundamentals")}</h3><p className="mt-2 text-sm text-muted-foreground">{unavailable(language)}. {t("research_no_fundamentals_provider")}</p></div><ResearchCompanyNews key={research.symbol} symbol={research.symbol} /></section>
+      <StockFundamentals key={`facts-${research.symbol}`} symbol={research.symbol} eligible={research.assetType === 'stock' && !research.provenance.isMock}/>
+      <ResearchCompanyNews key={research.symbol} symbol={research.symbol} />
       <ScenarioBriefSection key={research.symbol} research={research} />
       <PersonaLensSection key={`lens-${research.symbol}`} research={research} />
       <InvestmentDebateSection key={`debate-${research.symbol}`} research={research} />

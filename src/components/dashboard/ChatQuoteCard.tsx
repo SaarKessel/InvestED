@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { useLanguage } from "@/context/languageContext";
 import type { QuoteResult } from "@/lib/copilot/companyDesk";
@@ -31,6 +32,7 @@ export function ChatQuoteCard({ data }: { data: QuoteResult }) {
         </p>
       )}
       <p className="mt-2 text-[11px] text-muted-foreground">{he ? "נתון מספק חיצוני עם זמן עדכון משלו. לא שער מסחר בזמן אמת ולא המלצה." : "External provider figure with its own timestamp. Not a real-time trading quote or a recommendation."}</p>
+      <Link to={`/research?symbol=${encodeURIComponent(data.symbol)}`} className="mt-2 inline-flex min-h-9 items-center font-semibold text-primary underline-offset-4 hover:underline">{he ? "לגרף ונתוני המניה" : "Chart and stock data"}</Link>
     </div>
   );
 }

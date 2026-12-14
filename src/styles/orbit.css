@@ -139,3 +139,17 @@
   .orbit-central-dot .orb-core {forced-color-adjust:none;}
   .orbit-central-dot::after {border-color:ButtonText;}
 }
+
+/* Price movement belongs to the selected closing-price window, not to the quote badge. */
+.orbit-price-plot, .stock-chart-summary {--orbit-chart-line:#64748b;--orbit-chart-fill:#8aa0b9;--stock-tint:#f6f8fc;}
+.orbit-price-plot[data-trend=up], .stock-chart-summary[data-trend=up] {--orbit-chart-line:#08795c;--orbit-chart-fill:#47b89a;--stock-tint:#f1faf7;}
+.orbit-price-plot[data-trend=down], .stock-chart-summary[data-trend=down] {--orbit-chart-line:#aa3349;--orbit-chart-fill:#e88a99;--stock-tint:#fff6f7;}
+.orbit-research .orbit-price-plot {background:linear-gradient(var(--stock-tint),hsl(var(--card)));border-color:hsl(var(--border));}
+.stock-trend-ink {color:var(--orbit-chart-line);}
+.dark .orbit-research .orbit-price-plot,.dark .stock-chart-summary {--stock-tint:#192436;--orbit-chart-line:#a9b9d0;--orbit-chart-fill:#637a98;}
+.dark .orbit-research .orbit-price-plot[data-trend=up],.dark .stock-chart-summary[data-trend=up] {--stock-tint:#112e2b;--orbit-chart-line:#63dfb2;--orbit-chart-fill:#38a78f;}
+.dark .orbit-research .orbit-price-plot[data-trend=down],.dark .stock-chart-summary[data-trend=down] {--stock-tint:#321e29;--orbit-chart-line:#ff9bab;--orbit-chart-fill:#bb6177;}
+.dark .orbit-research .orbit-quote,.dark .orbit-research .orbit-price,.dark .orbit-research .orbit-quote-facts > div {background:hsl(var(--card));border-color:hsl(var(--border));}
+@media (forced-colors:active) {
+  .orbit-research .orbit-price-plot[data-trend],.stock-chart-summary[data-trend] {--orbit-chart-line:CanvasText;--orbit-chart-fill:Canvas;--stock-tint:Canvas;}
+}

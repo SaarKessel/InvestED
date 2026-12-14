@@ -10,7 +10,7 @@ import { ResearchHistoryChart } from "./ResearchHistoryChart";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 const history: CandleDatum[] = Array.from({ length: 90 }, (_, index) => ({
-  date: `2026-09-${String(index % 28 + 1).padStart(2, "0")}`, open: 100 + index, high: 101 + index,
+  date: new Date(Date.UTC(2026, 5, 1 + index)).toISOString().slice(0, 10), open: 100 + index, high: 101 + index,
   low: 99 + index, close: 100 + index, price: 100 + index,
 }));
 let root: Root;
@@ -40,6 +40,16 @@ describe("research chart observation ranges", () => {
     render(history.slice(0, 60));
     expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("66"))).toBe(false);
     expect(container.querySelector('[role="img"]')?.getAttribute("aria-label")).toContain("60 תצפיות");
+  });
+  it("recolors on selected period, does not infer trend from the daily quote, and supports neutral", () => {
+    const changing = history.map((row, i) => ({...row, close:i < 68 ? 100 + i : 190 - i / 2}));
+    render(changing);
+    const plot = container.querySelector('[role="img"]')!;
+    expect(plot.getAttribute('data-trend')).toBe('up');
+    act(() => [...container.querySelectorAll('button')].find(b=>b.textContent?.includes('22'))!.click());
+    expect(plot.getAttribute('data-trend')).toBe('down');
+    render(history.map(row=>({...row, close:100})));
+    expect(plot.getAttribute('data-trend')).toBe('flat');
   });
   it("marks absent history unavailable rather than drawing an invented curve", () => {
     render([]);
