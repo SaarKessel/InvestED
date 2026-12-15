@@ -6,6 +6,7 @@
 // changed instead of silently replacing the original numbers.
 // ---------------------------------------------------------------------------
 
+import { FILING_CALCULATIONS } from "../calc/registry.js";
 import { EARNINGS_COMPANIES } from "./earningsCompanies.js";
 import type { CompanyEntry, CompanyFacts, EarningsMetricKey, FactRow } from "./companyFacts.js";
 import { edgarFilingUrl } from "./companyFacts.js";
@@ -114,17 +115,23 @@ export function buildComparison(factsByTicker: Record<string, CompanyFacts>, req
       cells[metric][company.ticker] = facts ? latestCell(company, facts, metric, req.span) : { status: "refused", reason: "not-reported" };
     }
   }
+  const margin = FILING_CALCULATIONS.operatingMargin;
   cells.operatingMargin = {};
   for (const company of req.companies) {
     const facts = factsByTicker[company.ticker];
-    const op = cells.operatingIncome[company.ticker];
-    const rev = cells.revenue[company.ticker];
-    if (!facts || op.status !== "ok" || rev.status !== "ok" || !("value" in op) || !("value" in rev) || rev.value === 0 || op.period.end !== rev.period.end) {
+    const op = cells[margin.numerator][company.ticker];
+    const rev = cells[margin.denominator][company.ticker];
+    if (!facts || op.status !== "ok" || rev.status !== "ok" || !("value" in op) || !("value" in rev) || op.period.end !== rev.period.end) {
+      cells.operatingMargin[company.ticker] = { status: "refused", reason: "not-reported" };
+      continue;
+    }
+    const marginPct = margin.calculate(op.value, rev.value);
+    if (marginPct === null) {
       cells.operatingMargin[company.ticker] = { status: "refused", reason: "not-reported" };
       continue;
     }
     cells.operatingMargin[company.ticker] = {
-      status: "ok", computed: true, marginPct: Math.round((op.value / rev.value) * 1000) / 10,
+      status: "ok", computed: true, marginPct,
       numerator: { value: op.value, accn: op.citation.accn }, denominator: { value: rev.value, accn: rev.citation.accn },
       period: op.period, citation: op.citation,
     };

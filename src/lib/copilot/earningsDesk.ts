@@ -12,6 +12,7 @@
 // of substituting another figure.
 // ---------------------------------------------------------------------------
 
+import { FILING_CALCULATIONS } from "../calc/registry.js";
 import type { CompanyEntry, CompanyFacts, EarningsMetricKey, FactRow, MetricFacts } from "../sec/companyFacts.js";
 import { edgarFilingUrl } from "../sec/companyFacts.js";
 import { EARNINGS_COMPANIES, type EarningsCompany } from "../sec/earningsCompanies.js";
@@ -243,10 +244,11 @@ export function answerEarnings(facts: CompanyFacts, req: EarningsRequest): Earni
   }
   if (req.metric === "operatingMargin" || req.metric === "netMargin") {
     const which = req.metric === "operatingMargin" ? "op" : "net";
-    const numKey: EarningsMetricKey = which === "op" ? "operatingIncome" : "netIncome";
+    const calculation = FILING_CALCULATIONS[req.metric];
+    const numKey = calculation.numerator;
     const span = req.period.kind === "latest-q" || req.period.kind === "q" ? "q" : "fy";
     const numRows = periodRows(facts.metrics[numKey], span, facts.fiscalYearEndMonth);
-    const revRows = periodRows(facts.metrics.revenue, span, facts.fiscalYearEndMonth);
+    const revRows = periodRows(facts.metrics[calculation.denominator], span, facts.fiscalYearEndMonth);
     if (!facts.metrics[numKey] || numRows.length === 0) {
       return { status: "refused", company, metric: req.metric, reason: "not-reported", latestAvailableEnd: latestEnd(facts) };
     }
@@ -260,13 +262,14 @@ export function answerEarnings(facts: CompanyFacts, req: EarningsRequest): Earni
       return { status: "refused", company, metric: req.metric, reason: "not-reported" };
     }
     const rev = revRows.find((r) => r.start === num.start && r.end === num.end);
-    if (!rev || rev.val === 0 || rev.accn !== num.accn || facts.metrics[numKey]?.unit !== "USD" || facts.metrics.revenue?.unit !== "USD") return { status: "refused", company, metric: req.metric, reason: "not-reported", latestAvailableEnd: latest?.end };
-    const marginPct = Math.round((num.val / rev.val) * 1000) / 10;
+    if (!rev || rev.accn !== num.accn || facts.metrics[numKey]?.unit !== calculation.inputUnit || facts.metrics[calculation.denominator]?.unit !== calculation.inputUnit) return { status: "refused", company, metric: req.metric, reason: "not-reported", latestAvailableEnd: latest?.end };
+    const marginPct = calculation.calculate(num.val, rev.val);
+    if (marginPct === null) return { status: "refused", company, metric: req.metric, reason: "not-reported", latestAvailableEnd: latest?.end };
     return {
       status: "ok", company, metric: req.metric,
       period: { span, fy: num.fy, fp: num.fp, start: num.start, end: num.end },
       citation: citation(req.company, num),
-      margin: { which, numerator: { metric: numKey, value: num.val, accn: num.accn }, denominator: { metric: "revenue", value: rev.val, accn: rev.accn }, marginPct },
+      margin: { which, numerator: { metric: numKey, value: num.val, accn: num.accn }, denominator: { metric: calculation.denominator, value: rev.val, accn: rev.accn }, marginPct },
     };
   }
   const key = METRIC_BASE[req.metric];
