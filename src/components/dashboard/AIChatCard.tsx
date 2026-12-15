@@ -72,7 +72,7 @@ import { checkFile, giveConsent, hasConsent } from "@/lib/copilot/fileAnalysis";
 import { askAboutFile, prepareFile, type PreparedFile } from "@/lib/copilot/fileClient";
 import { readLevel, saveLevel, setActiveLevel, type Level } from "@/lib/copilot/levels";
 import { ChatSidePanel } from "./ChatSidePanel";
-import { hasVisuals, useWide } from "./chatPanelState";
+import { panelIndexFor, useWide } from "./chatPanelState";
 import { resolveSiteIntent, SITE_CAPABILITIES, type SiteCapability } from "@/lib/copilot/siteCapabilities";
 import { ChatDepth } from "./ChatDepth";
 import { depthSections } from "@/lib/copilot/depth";
@@ -801,7 +801,7 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
 
   const wideViewport = useWide();
   const wide = wideViewport && !workstation;
-  const panelIndex = wide ? messages.reduce((acc, m, i) => (m.role === "copilot" && hasVisuals(m) ? i : acc), -1) : -1;
+  const panelIndex = wide ? panelIndexFor(messages) : -1;
   const panelOpen = panelIndex >= 0 && dismissedPanel !== panelIndex;
   const inPanel = (index: number) => panelOpen && index === panelIndex;
   /** Language of the question that produced this answer (Hebrew letters = Hebrew). */

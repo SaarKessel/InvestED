@@ -132,3 +132,28 @@ it('reads comparative period from fact dates rather than the submitting filing f
 it('fetches neither a previous conversation company nor a numeric substitute for an explicitly named unsupported company', () => {
   expect(parseEarningsRequest('What was Shopify revenue in 2025?', 'AAPL')?.company).toBeNull();
 });
+
+describe('live-found input routing regressions', () => {
+  it('Hebrew singular definite revenue routes to earnings and ambiguous quarter is refused', () => {
+    const req = parseEarningsRequest('מהי ההכנסה של אפל ברבעון 3 2026?')!;
+    expect(req).toMatchObject({metric:'revenue', scopeBlocked:true});
+    expect(req.company?.ticker).toBe('AAPL');
+  });
+  it('a future earn question is refused as forward-looking, not routed to price', () => {
+    const req = parseEarningsRequest('What will Tesla earn next quarter?')!;
+    expect(req).toMatchObject({metric:'netIncome', scopeBlocked:true});
+    expect(req.company?.ticker).toBe('TSLA');
+  });
+  it('historical earn questions still answer', () => {
+    const req = parseEarningsRequest('What did Tesla earn in fiscal 2025?')!;
+    expect(req.metric).toBe('netIncome');
+    expect(req.scopeBlocked).toBeUndefined();
+    expect(req.period).toMatchObject({kind:'fy', fy:2025});
+  });
+  it('a price-worth question without a metric stays out of earnings', () => {
+    expect(parseEarningsRequest('כמה שווה אפל?')).toBeNull();
+  });
+  it('plural Hebrew revenue still parses as before', () => {
+    expect(parseEarningsRequest('מה היו ההכנסות של אפל בשנת הכספים 2026?')).toMatchObject({metric:'revenue'});
+  });
+});

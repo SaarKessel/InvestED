@@ -66,13 +66,13 @@ const METRIC_RES: [EarningsMetric, RegExp][] = [
   ["grossMargin", /\bgross margin\b|שוליים גולמיים|השוליים הגולמיים/i],
   ["epsDiluted", /\b(?:diluted )?eps\b|\bearnings per share\b|\bdiluted earnings per share\b|רווח(?: המדולל| מדולל)? למניה(?: המדולל| מדולל)?/i],
   ["operatingIncome", /\boperating (?:income|profit|earnings)\b|רווח תפעולי|הרווח התפעולי/i],
-  ["netIncome", /\bnet (?:income|profit|earnings)\b|\b(?:the )?bottom line\b|רווח נקי|הרווח הנקי/i],
-  ["revenue", /\brevenues?\b|\bsales\b|\btop line\b|הכנסות/i],
+  ["netIncome", /\bnet (?:income|profit|earnings)\b|\bearn(?:s|ed)?\b|\b(?:the )?bottom line\b|רווח נקי|הרווח הנקי/i],
+  ["revenue", /\brevenues?\b|\bsales\b|\btop line\b|ה?הכנס(?:ות|ה)/i],
 ];
 
 const COMPARE_RE = /\b(?:versus|vs\.?|compared (?:to|with)|compare|growth|grew|grow|change[sd]?|increase[sd]?|decrease[sd]?|year over year|yoy|same quarter (?:a year|last year)|year earlier)\b|מול|לעומת|בהשוואה|השתנה|גדלו|גדלה|עלה|עלו|ירדו|ירדה|צמיחה|הרבעון המקביל/i;
 
-const FORWARD_OR_DIFFERENT = /\b(?:forecast|guidance|this quarter|current quarter|estimates?|predict(?:ion)?|projected|non[- ]gaap|adjusted|exclud(?:e|ing|es)|constant.currency|basic eps|basic earnings per share|calendar year|calendar quarter|calendar q[1-4]|segment revenue|trailing twelve months|ttm)\b|תחזית|צפי|הרבעון הנוכחי|מתואמ[םת]|ללא |לפני התאמות|שנה קלנדרית|רבעון קלנדרי|בסיסי למניה|למניה הבסיסי/iu;
+const FORWARD_OR_DIFFERENT = /\b(?:forecast|guidance|this quarter|current quarter|next (?:quarter|year|fiscal year)|estimates?|predict(?:ion)?|projected|non[- ]gaap|adjusted|exclud(?:e|ing|es)|constant.currency|basic eps|basic earnings per share|calendar year|calendar quarter|calendar q[1-4]|segment revenue|trailing twelve months|ttm)\b|תחזית|צפי|הרבעון הנוכחי|הרבעון הבא|השנה הבאה|מתואמ[םת]|ללא |לפני התאמות|שנה קלנדרית|רבעון קלנדרי|בסיסי למניה|למניה הבסיסי/iu;
 
 const LATEST_Q_RE = /\blatest (?:reported )?quarter\b|\blast quarter\b|\bmost recent quarter\b|\bthis quarter\b|הרבעון האחרון(?: שדווח)?|ברבעון האחרון/i;
 
@@ -81,6 +81,8 @@ function parseQuarterRef(text: string): { fp: EarningsPeriod["fp"]; fy: number }
   if (m) return { fp: `Q${m[1]}` as EarningsPeriod["fp"], fy: Number(m[2]) };
   m = text.match(/רבעון (?:ה)?(ראשון|שני|שלישי|רביעי)(?: של)?(?: שנת הכספים|שנת)?\s*(20\d{2})/);
   if (m) return { fp: `Q${["ראשון", "שני", "שלישי", "רביעי"].indexOf(m[1]) + 1}` as EarningsPeriod["fp"], fy: Number(m[2]) };
+  m = text.match(/רבעון\s+([1-4])(?:\s+של)?(?:\s+שנת הכספים|\s+שנת)?\s*(20\d{2})/);
+  if (m) return { fp: `Q${m[1]}` as EarningsPeriod["fp"], fy: Number(m[2]) };
   return null;
 }
 
