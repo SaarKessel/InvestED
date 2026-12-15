@@ -15,16 +15,16 @@ const REFUSAL_TEXT: Record<string, { en: string; he: string }> = {
     he: "כאן אפשר לבדוק נתונים שדווחו לפי כללי החשבונאות האמריקאיים לחברה אחת. אפשר לבחור מדד אחד ושנת כספים או רבעון, או להשוות לתקופה המקבילה בשנה הקודמת.",
   },
   "not-reported": {
-    en: "The company does not report this figure for the requested period in its SEC filings, so there is nothing verified to show.",
-    he: "החברה לא מדווחת את הנתון הזה לתקופה המבוקשת בדוחותיה ל-SEC, ולכן אין נתון מאומת להציג.",
+    en: "I could not verify this metric for that period in the SEC data covered here. I will not show a number from a different period.",
+    he: "לא מצאתי בנתוני ה־SEC שבכיסוי נתון מאומת למדד ולתקופה שביקשתם. לא אציג מספר מתקופה אחרת.",
   },
   "not-yet-reported": {
-    en: "That period has not been reported yet. I will not estimate or fill in a figure.",
-    he: "התקופה הזו עוד לא דווחה. אני לא מעריכה או משלימה נתון.",
+    en: "I have not found a filing for that period in the data covered here yet. I will not estimate a figure.",
+    he: "עוד לא מצאתי דוח לתקופה הזו בנתונים שבכיסוי. לא אציג הערכה.",
   },
   "ytd-only": {
-    en: "For that period the company disclosed only a year-to-date figure, not a standalone quarter. I am not turning one period into another.",
-    he: "לתקופה הזו החברה פרסמה רק נתון מצטבר מתחילת השנה, לא רבעון נפרד. אני לא הופכת תקופה אחת לאחרת.",
+    en: "The SEC data covered here shows only a year-to-date figure, not a standalone quarter. I will not substitute one for the other.",
+    he: "בנתוני ה־SEC שבכיסוי מצאתי רק נתון מצטבר מתחילת השנה, לא נתון לרבעון בנפרד. לא אחליף תקופה אחת באחרת.",
   },
 };
 

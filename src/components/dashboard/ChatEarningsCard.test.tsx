@@ -42,10 +42,10 @@ describe("earnings card in the registry", () => {
   });
   it("renders an honest refusal with the latest available period, not a number", () => {
     const html = render("he", refused);
-    expect(html).toContain("לא מדווחת את הנתון");
+    expect(html).toContain("לא מצאתי בנתוני ה־SEC");
     expect(html).toContain("2026-09-30");
     expect(html).not.toContain("$");
     const en = render("en", refused);
-    expect(en).toContain("does not report this figure");
+    expect(en).toContain("could not verify this metric");
   });
 });
