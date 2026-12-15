@@ -40,6 +40,22 @@ describe("SEC comparison card refusal reasons", () => {
     expect(render(tableWith("some-future-reason"), "en")).toContain("No verified figure");
   });
 
+  it("renders a compact one-line chip in a closed summary with the full sentence in the detail", () => {
+    const html = render(tableWith("annual-covers-quarter"), "en");
+    expect(html).toContain("<details");
+    expect(html).toContain("<summary");
+    expect(html).toContain("No standalone quarter</summary>");
+    expect(html).not.toContain("<details open");
+    const heHtml = render(tableWith("ytd-only"), "he");
+    expect(heHtml).toContain("נתון מצטבר בלבד</summary>");
+    expect(heHtml).toContain("בנתוני ה־SEC שבכיסוי יש רק נתון מצטבר מתחילת השנה");
+  });
+
+  it("keeps legacy and unknown reasons flat with no expansion", () => {
+    expect(render(tableWith("not-reported"), "en")).not.toContain("<details");
+    expect(render(tableWith("some-future-reason"), "en")).not.toContain("<details");
+  });
+
   it("does not show a reason for valid cells", () => {
     const html = render(tableWith("ytd-only"), "en");
     expect(html).toContain("400,000,000,000 USD");
