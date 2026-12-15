@@ -24,7 +24,7 @@ describe("earnings card in the registry", () => {
   it("renders the figure, exact period, comparison and SEC citation in English", () => {
     const html = render("en", ok);
     expect(html).toContain('data-testid="earnings-card"');
-    expect(html).toContain("$478.83B");
+    expect(html).toContain("478,834,000,000 USD");
     expect(html).toContain("fiscal year 2026 (ended 2026-09-26)");
     expect(html).toContain("+15.1%");
     expect(html).toContain("Form 10-K");
@@ -38,7 +38,7 @@ describe("earnings card in the registry", () => {
     expect(html).toContain("אפל");
     expect(html).toContain("הכנסות");
     expect(html).toContain("שנת הכספים 2026");
-    expect(html).toContain("GAAP כפי שדווח");
+    expect(html).toContain("לפי כללי החשבונאות האמריקאיים");
   });
   it("renders an honest refusal with the latest available period, not a number", () => {
     const html = render("he", refused);

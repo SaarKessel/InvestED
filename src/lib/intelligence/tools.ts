@@ -90,7 +90,7 @@ const ADAPTERS: Record<ToolId, Adapter> = {
     const v = await loadEarnings(req);
     if (!v) return null;
     const a: EarningsAnswer = v.answer;
-    return wrap("earnings", a, { source: b("SEC EDGAR: XBRL company facts", "SEC EDGAR: נתוני XBRL רשמיים של החברה"), asOf: a.period?.end ?? a.latestAvailableEnd, state: "live",
+    return wrap("earnings", a, { source: b("SEC EDGAR: XBRL company facts", "SEC EDGAR: נתוני XBRL רשמיים של החברה"), asOf: a.period?.end, state: a.margin || a.compare ? "calculated" : "provider",
       note: b("Figures exactly as filed with the SEC, each with its fiscal period, form and filing date. A margin or year-over-year change is computed and shows its formula. GAAP as reported, not adjusted. Not advice.", "נתונים כפי שהוגשו ל-SEC, כל אחד עם התקופה, הטופס ותאריך ההגשה שלו. שוליים או שינוי מול שנה קודמת מחושבים ומוצגים עם הנוסחה. GAAP כפי שדווח, לא מתואם. לא ייעוץ.") });
   }) as Adapter,
   etf: (async (req: EtfRequest) => {

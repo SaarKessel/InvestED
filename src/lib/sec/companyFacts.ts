@@ -83,7 +83,7 @@ interface RawFactRow {
 
 /** The URL of the filing index page a fact row came from. */
 export function edgarFilingUrl(cik: string, accn: string): string {
-  return `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accn.replace(/-/g, "")}/`;
+  return `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${accn.replace(/-/g, "")}/${accn}-index.html`;
 }
 
 /** Normalize raw companyfacts JSON into the compact shape the desk consumes. Deterministic. */

@@ -51,7 +51,7 @@ describe("normalizeCompanyFacts", () => {
     expect(facts.metrics.revenue!.rows.find((r) => r.span === "q")?.val).toBe(100000000000);
   });
   it("normalizes per-share units and builds the filing URL", () => {
-    expect(edgarFilingUrl("0000320193", "0000320193-25-000079")).toBe("https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/");
+    expect(edgarFilingUrl("0000320193", "0000320193-25-000079")).toBe("https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/0000320193-25-000079-index.html");
   });
   it("classifies spans by length", () => {
     expect(classifySpan("2026-01-01", "2026-03-31")).toBe("q");

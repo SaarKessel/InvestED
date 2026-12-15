@@ -656,7 +656,14 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
       const earnings = eOut.ok ? eOut.result.value : null;
       const he = /[א-ת]/.test(text);
       if (earnings?.company.ticker) lastCompany.current = { symbol: earnings.company.ticker, name: earnings.company.name.en };
-      push( { role: "copilot", trace: eOut.ok ? [...trace, { text: dataCheckLine(eOut.result), trust: "ANALYSIS" as const }] : trace, text: earnings ? (earnings.status === "ok" ? (he ? "הנה הנתון כפי שדווח ל-SEC:" : "Here is the figure as reported to the SEC:") : (he ? "בדקתי בדוחות הרשמיים, והנה בדיוק מה כן ומה לא נמצא שם:" : "I checked the official filings. Here is exactly what is and is not there:")) : (he ? "לא הצלחתי לטעון עכשיו את נתוני הדוחות מ-SEC, ולכן לא מציגה כלום. נסו שוב בעוד רגע." : "I could not load the SEC filing data right now, so I am not showing anything. Try again in a moment."), earnings, prov: eOut.ok ? eOut.result.provenance : undefined });
+      const computed = earnings?.margin || earnings?.compare;
+      const verified = eOut.ok && earnings?.status === "ok";
+      const lead = verified
+        ? computed ? (he ? "הנה החישוב לפי הנתונים בדוח:" : "Here is the calculation using reported figures:")
+          : (he ? "הנה הנתון כפי שדווח ל-SEC:" : "Here is the figure as reported to the SEC:")
+        : earnings ? (he ? "אין נתון מאומת שאפשר להציג לבקשה הזו:" : "I cannot show a verified figure for this request:")
+          : (he ? "לא הצלחתי לטעון את נתוני הדוחות מ-SEC עכשיו. נסו שוב בעוד רגע." : "I could not load the SEC filing data right now. Try again in a moment.");
+      push({ role: "copilot", trace: verified ? [...trace, { text: dataCheckLine(eOut.result), trust: "ANALYSIS" as const }] : trace.slice(0, 1), text: lead, earnings, prov: verified ? eOut.result.provenance : undefined });
       return;
     }
     if (plan.oos) {

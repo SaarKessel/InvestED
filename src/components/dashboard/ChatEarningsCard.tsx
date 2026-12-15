@@ -42,7 +42,7 @@ export function ChatEarningsCard({ data }: { data: EarningsAnswer }) {
         <p className="mt-1 text-muted-foreground">{reason[lang]}</p>
         {data.latestAvailableEnd && (
           <p className="mt-1 text-muted-foreground">
-            {he ? `הנתון האחרון שקיים מסתיים ב־${data.latestAvailableEnd}. אפשר לשאול עליו.` : `The latest available figure ends ${data.latestAvailableEnd}. Ask about that period instead.`}
+            {he ? <>תקופת הדיווח האחרונה שנמצאה מסתיימת ב־<bdi dir="ltr">{data.latestAvailableEnd}</bdi>. אין בכך אישור שהמדד המבוקש זמין.</> : <>Latest period found in the available data: {data.latestAvailableEnd}. This does not establish availability of the requested metric.</>}
           </p>
         )}
       </div>
@@ -53,10 +53,10 @@ export function ChatEarningsCard({ data }: { data: EarningsAnswer }) {
       <p className="font-semibold">{data.company.name[lang]} · {metricLabel}</p>
       {data.margin ? (
         <>
-          <p className="mt-1 text-base font-semibold">{data.margin.marginPct}%</p>
+          <p className="mt-1 text-base font-semibold"><bdi dir="ltr">{data.margin.marginPct}%</bdi></p>
           <p className="mt-1 text-muted-foreground">{data.period ? formatEarningsPeriod(data.period, he) : ""}</p>
           <p className="mt-1 text-muted-foreground" dir="ltr">
-            {formatEarningsValue(data.margin.numerator.value, "USD", false)} ÷ {formatEarningsValue(data.margin.denominator.value, "USD", false)}
+            <bdi>{formatEarningsValue(data.margin.numerator.value, "USD", he)}</bdi> ÷ <bdi>{formatEarningsValue(data.margin.denominator.value, "USD", he)}</bdi> × 100
           </p>
           <p className="mt-1 text-muted-foreground">
             {he
@@ -88,10 +88,10 @@ export function ChatEarningsCard({ data }: { data: EarningsAnswer }) {
       {data.citation && (
         <p className="mt-2 text-muted-foreground">
           {he
-            ? <>מקור: {data.company.entity}, טופס {data.citation.form} שהוגש ב־<span dir="ltr">{data.citation.filed}</span>, GAAP כפי שדווח. </>
+            ? <>מקור: <bdi dir="ltr">{data.company.entity}</bdi>, טופס <bdi dir="ltr">{data.citation.form}</bdi> שהוגש ב־<bdi dir="ltr">{data.citation.filed}</bdi>, לפי כללי החשבונאות האמריקאיים. </>
             : <>Source: {data.company.entity} Form {data.citation.form}, filed <span dir="ltr">{data.citation.filed}</span>, GAAP as reported. </>}
-          <a href={data.citation.url} target="_blank" rel="noreferrer" className="underline" dir="ltr">SEC EDGAR</a>
-          <span dir="ltr"> · {data.citation.accn}</span>
+          <a href={data.citation.url} target="_blank" rel="noreferrer" className="underline">{he ? "לדוח ב־SEC" : "Open SEC filing"}</a>{" · "}
+          <bdi dir="ltr">{data.citation.accn}</bdi>
         </p>
       )}
     </div>

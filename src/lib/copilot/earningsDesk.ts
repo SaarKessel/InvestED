@@ -290,22 +290,10 @@ export async function loadEarnings(req: EarningsRequest, fetcher: typeof fetch =
   }
 }
 
-const usdCompact = (v: number): string => {
-  const a = Math.abs(v);
-  if (a >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
-  if (a >= 1e6) return `$${(v / 1e6).toFixed(1)}M`;
-  return `$${Math.round(v).toLocaleString("en-US")}`;
-};
-const usdCompactHe = (v: number): string => {
-  const a = Math.abs(v);
-  if (a >= 1e9) return `${(v / 1e9).toFixed(2)} מיליארד דולר`;
-  if (a >= 1e6) return `${(v / 1e6).toFixed(1)} מיליון דולר`;
-  return `${Math.round(v).toLocaleString("en-US")} דולר`;
-};
-
 export function formatEarningsValue(v: number, unit: string, he: boolean): string {
   if (unit === "USD/shares") return he ? `${v.toFixed(2)} דולר למניה` : `$${v.toFixed(2)} per share`;
-  return he ? usdCompactHe(v) : usdCompact(v);
+  const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(v);
+  return he ? `${number} דולר` : `${number} USD`;
 }
 
 export const EARNINGS_METRIC_LABEL: Record<EarningsMetric, { en: string; he: string }> = {
