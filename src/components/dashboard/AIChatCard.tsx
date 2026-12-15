@@ -816,7 +816,7 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
   return (
     <div data-workstation={workstation || undefined} dir="ltr" className={panelOpen ? "mx-auto grid w-full max-w-6xl items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]" : "contents"}>
     {panelOpen && <ChatSidePanel symbols={panelSymbols} onClose={() => setDismissedPanel(panelIndex)}>{visuals(messages[panelIndex])}</ChatSidePanel>}
-    <div data-orbit-chat={toolOpen ? "tool" : started ? "active" : "idle"} dir={language === "he" ? "rtl" : "ltr"} className={`mx-auto flex w-full ${toolOpen ? "max-w-5xl" : "max-w-3xl"} flex-col ${started ? "min-h-[calc(100vh-9rem)]" : "min-h-[calc(100vh-14rem)]"}`}>
+    <div data-conversation={messages.length > 0 && !toolOpen ? "active" : undefined} data-orbit-chat={toolOpen ? "tool" : started ? "active" : "idle"} dir={language === "he" ? "rtl" : "ltr"} className={`mx-auto flex w-full ${toolOpen ? "max-w-5xl" : "max-w-3xl"} flex-col ${started ? "min-h-[calc(100vh-9rem)]" : "min-h-[calc(100vh-14rem)]"}`}>
       {!started && (
         <div className="orbit-welcome-mark">
           {centralOrb ? (user || guest
@@ -831,22 +831,24 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
         saved={saved} onAskSaved={(q) => void send(q)} onRemoveSaved={(id) => setSaved(removeSaved(user.id, id))}
         modes={modes} onMode={(prompt) => setQuestion(prompt)} memoryApi={memoryApi} onExportCsv={messages.length ? exportCsv : undefined} onExportPdf={messages.length ? exportPdf : undefined} />}
       {started && (
-        <div className="mb-2 flex justify-end">
+        <div className={messages.length && !toolOpen ? "orbit-thread-heading mb-5 flex items-center justify-between gap-3" : "mb-2 flex justify-end"}>
+          {!!messages.length && !toolOpen && <h1 className="orbit-thread-title text-sm font-bold">{language === "he" ? "שיחה" : "Conversation"}</h1>}
           <button type="button" onClick={clearConversation} className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /><span>{t("copilot_clear")}</span></button>
         </div>
       )}
-      {started && <h1 className="sr-only">{t("chat_page_title")}</h1>}
+      {started && (!messages.length || toolOpen) && <h1 className="sr-only">{t("chat_page_title")}</h1>}
       <div ref={scrollRef} data-orbit-thread aria-live="polite" aria-busy={isAnalyzing || isExplicitBusy} className={started ? "flex-1 space-y-6 pb-6" : ""}>
         {messages.map((message, index) => {
           const response = message.response;
           return <div key={index} data-orbit-message={message.role} className={message.role === "user" ? "ms-auto w-fit max-w-[85%] rounded-3xl bg-[hsl(221_83%_44%)] px-4 py-2.5 text-sm leading-6 text-white [&_p]:text-white" : "group flex gap-3 text-sm leading-7"}>
             {message.role === "copilot" && <CopilotMark compact />}
-            <div className="min-w-0 flex-1">
+            <div className="orbit-turn-content min-w-0 flex-1">
+            {message.role === "copilot" && <p className="orbit-turn-label" aria-hidden="true">InvestED</p>}
             {message.role === "copilot" && message.response ? <ChatLinkedText text={message.text} onAsk={(q) => void send(q)} /> : <p dir={/[א-ת]/.test(message.text) ? "rtl" : "ltr"} className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.text}</p>}
             {message.siteCaps && <ChatSiteLaunch capabilities={message.siteCaps} />}
             {message.careerLaunch && <Link to="/career-lab" className="mt-3 inline-block rounded-lg border border-primary px-3 py-2 text-xs font-bold text-primary">{t("career_chat_open")}</Link>}
             {!inPanel(index) && visuals(message)}
-            {message.role === "copilot" && <button type="button" onClick={() => copyMessage(message.text, index)} className="mt-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground opacity-70 hover:opacity-100" aria-label={t("copilot_copy")}>{copied === index ? <Check className="h-3 w-3" /> : <Clipboard className="h-3 w-3" />}{copied === index ? t("copilot_copied") : t("copilot_copy")}</button>}{message.role === "copilot" && canSpeak && <button type="button" onClick={() => speakingIdx === index ? (stopSpeaking(), setSpeakingIdx(null)) : speakMessage(message.text, index)} className="ms-3 mt-2 inline-flex items-center gap-1 text-[11px] text-muted-foreground opacity-70 hover:opacity-100" aria-label={t(speakingIdx === index ? "speak_stop" : "speak_play")}>{speakingIdx === index ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}{t(speakingIdx === index ? "speak_stop" : "speak_play")}</button>}
+            {message.role === "copilot" && <div className="orbit-turn-actions"><button type="button" onClick={() => copyMessage(message.text, index)} className="orbit-turn-action" aria-label={t("copilot_copy")}>{copied === index ? <Check className="h-3 w-3" /> : <Clipboard className="h-3 w-3" />}{copied === index ? t("copilot_copied") : t("copilot_copy")}</button>{canSpeak && <button type="button" onClick={() => speakingIdx === index ? (stopSpeaking(), setSpeakingIdx(null)) : speakMessage(message.text, index)} className="orbit-turn-action" aria-label={t(speakingIdx === index ? "speak_stop" : "speak_play")}>{speakingIdx === index ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}{t(speakingIdx === index ? "speak_stop" : "speak_play")}</button>}</div>}
             {message.deep && <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-[#B8862B] dark:text-[#E0B253]">{t("deep_label").replace("{n}", String(message.deep.steps))}</p>}
             {message.role === "copilot" && level !== "basic" && <ChatDepth sections={depthSections(level, { calc: message.calc, desk: message.desk, assets: message.response?.assets, question: message.question, math: message.math, fx: message.fx, wb: message.wb, symbol: message.symbol, scenario: message.scenario })} />}
             {message.role === "copilot" && message.trace && <LanguageOverride language={questionLang(message)}><ChatTrace steps={message.trace} /></LanguageOverride>}

@@ -153,3 +153,33 @@
 @media (forced-colors:active) {
   .orbit-research .orbit-price-plot[data-trend],.stock-chart-summary[data-trend] {--orbit-chart-line:CanvasText;--orbit-chart-fill:Canvas;--stock-tint:Canvas;}
 }
+
+/* Conversation only. The idle orb, entry form, and tool panels keep their existing design. */
+.orbit-shell [data-conversation=active] {--turn-paper:#fff;--turn-border:#dce4f1;--turn-soft:#f3f7fb;--turn-ink:#20344f;}
+.orbit-shell [data-conversation=active] .orbit-thread-heading {padding-block:6px 13px;border-block-end:1px solid var(--turn-border);}
+.orbit-shell [data-conversation=active] .orbit-thread-title {color:var(--turn-ink);letter-spacing:.015em;}
+.orbit-shell [data-conversation=active] [data-orbit-message=user] {background:#243b62;border-radius:18px 18px 5px 18px;max-width:min(85%,42rem);box-shadow:0 8px 18px -13px #1e376f;}
+.orbit-shell [data-conversation=active][dir=rtl] [data-orbit-message=user] {border-radius:18px 18px 18px 5px;}
+.orbit-shell [data-conversation=active] [data-orbit-message=copilot] {background:var(--turn-paper);border-color:var(--turn-border);border-radius:20px;padding:clamp(13px,2.4vw,22px);box-shadow:0 14px 27px -24px #23427052;}
+.orbit-shell [data-conversation=active] .copilot-avatar {width:30px;height:30px;border-color:var(--turn-border);background:var(--turn-soft);}
+.orbit-turn-label {font-size:.74rem;font-weight:800;color:var(--turn-ink,hsl(var(--foreground)));line-height:1.1;margin-block:3px 9px;}
+.orbit-turn-actions {display:flex;flex-wrap:wrap;gap:4px;margin-block-start:10px;}
+.orbit-turn-action {min-height:36px;display:inline-flex;align-items:center;gap:5px;border:1px solid transparent;padding-inline:8px;border-radius:9px;color:hsl(var(--muted-foreground));font-weight:650;font-size:.72rem;}
+.orbit-turn-action:hover {background:var(--turn-soft,hsl(var(--muted)));border-color:var(--turn-border,hsl(var(--border)));color:var(--turn-ink,hsl(var(--foreground)));}
+.orbit-shell [data-conversation=active] .orbit-source-strip {border:1px solid var(--turn-border);background:var(--turn-soft);padding:9px 11px;border-radius:12px;}
+.orbit-source-strip time {white-space:nowrap;}
+.orbit-shell [data-conversation=active] .orbit-source-badge {border-color:var(--turn-border);background:var(--turn-paper);color:var(--turn-ink);}
+.orbit-shell [data-conversation=active] .orbit-turn-trace {border-block-start:1px solid var(--turn-border);padding-block-start:5px;}
+.orbit-turn-trace summary {min-height:32px;align-content:center;}
+.orbit-shell [data-conversation=active] .orbit-dock.sticky {background:linear-gradient(transparent,#f8fafdf5 24%);}
+.orbit-shell [data-conversation=active] .welcome-composer {border-color:#b5c7de;border-radius:18px;}
+@media (max-width:540px) {
+  .orbit-shell [data-conversation=active] [data-orbit-message=copilot] {gap:8px;}
+  .orbit-shell [data-conversation=active] .copilot-avatar {width:24px;height:24px;}
+  .orbit-turn-action {min-height:44px;}
+}
+@media (forced-colors:active) {
+  .orbit-shell [data-conversation=active] {--turn-paper:Canvas;--turn-border:CanvasText;--turn-soft:Canvas;--turn-ink:CanvasText;}
+  .orbit-shell [data-conversation=active] [data-orbit-message=user] {background:Canvas;color:CanvasText;border:1px solid CanvasText;}
+  .orbit-shell [data-conversation=active] [data-orbit-message=user] p {color:CanvasText;}
+}

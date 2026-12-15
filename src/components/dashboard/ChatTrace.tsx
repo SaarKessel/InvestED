@@ -7,7 +7,7 @@ export function ChatTrace({ steps }: { steps: TraceStep[] }) {
   const lang = language === "he" ? "he" : "en";
   if (!steps.length) return null;
   return (
-    <details className="mt-2 text-[11px] text-muted-foreground">
+    <details className="orbit-turn-trace mt-2 text-xs text-muted-foreground">
       <summary className="cursor-pointer select-none opacity-80 hover:opacity-100">{t("trace_title")}</summary>
       <ol className="mt-1.5 list-decimal space-y-1 ps-5">
         {steps.map((s, i) => (
