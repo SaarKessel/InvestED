@@ -83,3 +83,6 @@ describe("POST /api/copilot-chat stream mode", () => {
     expect((res.body as { fallback?: boolean }).fallback).toBe(true);
   });
 });
+
+// Exercise the transport contract only with the privacy hold explicitly bypassed by a test mock.
+vi.mock("./rawChatPolicy", () => ({ maySendRawChatForRephrase: () => true }));

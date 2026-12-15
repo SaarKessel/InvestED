@@ -36,3 +36,6 @@ describe("rephraseWithGatewayStream", () => {
     expect(await rephraseWithGatewayStream("q", "en", response)).toBeNull();
   });
 });
+
+// Exercise the transport contract only with the privacy hold explicitly bypassed by a test mock.
+vi.mock("./rawChatPolicy", () => ({ maySendRawChatForRephrase: () => true }));

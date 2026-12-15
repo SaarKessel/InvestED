@@ -3,6 +3,7 @@ import { findConceptsInText } from "@/lib/knowledge/concepts/registry";
 import { conceptAnswerByLabel } from "@/lib/financialEducation";
 import { toolHints } from "./multiPart";
 import { MAX_ANSWER_LENGTH } from "./gatewayPrompt";
+import { maySendRawChatForRephrase } from "./rawChatPolicy";
 import { runSteps, type PlanStep, type StepRecord } from "./plan";
 
 export const MAX_STEPS = 4;
@@ -57,6 +58,7 @@ export async function runDeepResearch(
 function defaultRephrase(lang: "he" | "en") {
   return async (question: string, brief: string): Promise<string | null> => {
     try {
+      if (!maySendRawChatForRephrase()) return null;
       const res = await fetch("/api/copilot-chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, language: lang, answer: brief, facts: {} }), signal: AbortSignal.timeout(20_000) });
       if (!res.ok) return null;
       const b = (await res.json()) as { text?: unknown; fallback?: unknown };

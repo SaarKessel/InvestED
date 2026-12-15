@@ -10,6 +10,7 @@
 import type { CopilotResponse } from "../copilotResponse";
 import type { ConversationLanguage } from "../conversationContext";
 import { buildGatewayFacts, type GatewayTurn } from "./gatewayPrompt";
+import { maySendRawChatForRephrase } from "./rawChatPolicy";
 
 const DEFAULT_TIMEOUT_MS = 8_000;
 
@@ -26,6 +27,7 @@ export async function rephraseWithGateway(
   context?: GatewayTurn[]
 ): Promise<string | null> {
   try {
+    if (!maySendRawChatForRephrase()) return null;
     const res = await fetch("/api/copilot-chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -72,6 +74,7 @@ export async function rephraseWithGatewayStream(
   options: StreamRephraseOptions = {}
 ): Promise<StreamedRephrase | null> {
   try {
+    if (!maySendRawChatForRephrase()) return null;
     const res = await fetch("/api/copilot-chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

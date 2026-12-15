@@ -64,3 +64,6 @@ describe("rephrase cache", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+// Exercise the transport contract only with the privacy hold explicitly bypassed by a test mock.
+vi.mock("./rawChatPolicy", () => ({ maySendRawChatForRephrase: () => true }));

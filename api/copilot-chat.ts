@@ -32,6 +32,7 @@ import { streamText, tool, stepCountIs } from "ai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { z } from "zod";
 import { createHash } from "node:crypto";
+import { maySendRawChatForRephrase } from "../src/lib/copilot/rawChatPolicy.js";
 
 // Best-effort rephrase cache (per warm instance): identical question+answer+
 // facts return the verified rephrase with zero model tokens and ~0ms latency.
@@ -186,6 +187,9 @@ export default async function handler(req: CopilotChatRequest, res: CopilotChatR
 
   const payload = normalizeGatewayPayload(req.body);
   if (!payload) return res.status(400).json({ error: "invalid_payload" });
+
+  // Server guard also covers old clients and direct endpoint calls. No payload is logged or sent upstream.
+  if (!maySendRawChatForRephrase()) return res.status(200).json({ fallback: true, reason: "privacy_disabled" });
 
   const config = resolveGeminiConfig(process.env);
   if (!config) return res.status(200).json({ fallback: true, reason: "auth_not_configured" });
