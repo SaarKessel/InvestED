@@ -92,7 +92,9 @@ function citationOf(company: CompanyEntry, row: FactRow): CompareCitation {
 }
 
 function latestCell(company: CompanyEntry, facts: CompanyFacts, metric: EarningsMetricKey, span: CompareSpan): CompareCell {
-  const rows = periodRows(facts.metrics[metric], span, facts.fiscalYearEndMonth);
+  const reported = facts.metrics[metric];
+  if (reported?.unit !== UNIT[metric]) return { status: "refused", reason: "not-reported" };
+  const rows = periodRows(reported, span, facts.fiscalYearEndMonth);
   const row = rows.at(-1);
   if (!row) return { status: "refused", reason: "not-reported" };
   if (span === "q" && (latestReportedQuarter(facts)?.end ?? "") > row.end) return { status: "refused", reason: "not-reported" };
