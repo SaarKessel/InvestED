@@ -96,6 +96,8 @@ it.each([
   'What was Apple adjusted net income in fiscal 2026?',
   'What was Apple basic EPS in fiscal 2026?',
   'What was Apple revenue in calendar Q3 2026?',
+  'What was Apple revenue in Q3 2026?',
+  'What is Apple revenue this quarter?',
   'Compare Apple revenue in fiscal 2026 versus 2024',
   'Compare Apple and Microsoft revenue in fiscal 2026',
 ])('refuses a different measure or unsupported comparison instead of returning a substitute: %s', (q) => {
@@ -106,7 +108,26 @@ it.each([
 });
 it('does not present an earlier standalone quarter as the latest reported quarter', () => {
   const r = answerEarnings(AAPL, parseEarningsRequest('What was Apple operating cash flow in the latest reported quarter?')!);
-  expect(r).toMatchObject({status:'refused',reason:'ytd-only'});
+  expect(r).toMatchObject({status:'refused',reason:'not-reported'});
+  expect(r.value).toBeUndefined();
+});
+it('does not substitute Apple Q3 for Q4 in the latest revenue or margin question', () => {
+  for (const metric of ['revenue', 'operating margin']) {
+    const r = answerEarnings(AAPL, parseEarningsRequest(`What was Apple ${metric} in the latest reported quarter?`)!);
+    expect(r).toMatchObject({status:'refused',reason:'not-reported'});
+    expect(r.value ?? r.margin).toBeUndefined();
+  }
+});
+it('does not interpret a completed fiscal year as an unreported future Q4', () => {
+  const r = answerEarnings(AAPL, parseEarningsRequest('What was Apple revenue in fiscal Q4 2026?')!);
+  expect(r).toMatchObject({status:'refused',reason:'not-reported'});
+});
+it('reads comparative period from fact dates rather than the submitting filing focus year', () => {
+  const g = JSON.parse(readFileSync(join(__dirname, "../benchmark/fixtures/GOOGL.json"), "utf8")) as CompanyFacts;
+  const source = g.metrics.revenue?.rows.find(r=>r.end==='2024-12-31'&&r.span==='fy');
+  expect(source?.fy).toBe(2025);
+  const a = answerEarnings(g,parseEarningsRequest('What was Alphabet revenue in fiscal 2024?')!);
+  expect(a).toMatchObject({status:'ok',value:350018000000,period:{fy:2024,end:'2024-12-31'}});
 });
 it('fetches neither a previous conversation company nor a numeric substitute for an explicitly named unsupported company', () => {
   expect(parseEarningsRequest('What was Shopify revenue in 2025?', 'AAPL')?.company).toBeNull();
