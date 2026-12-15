@@ -141,6 +141,14 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
     const match = location.hash.match(/#comparison=([A-Za-z0-9_-]+)/);
     return match ? decodeSnapshot(match[1]) : null;
   });
+  useEffect(() => {
+    const onHash = () => {
+      const match = window.location.hash.match(/#comparison=([A-Za-z0-9_-]+)/);
+      setHashSnapshot(match ? decodeSnapshot(match[1]) : null);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [messages, setMessages] = useState<Message[]>([]);
   const [dismissedPanel, setDismissedPanel] = useState<number | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
@@ -849,7 +857,7 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
     <div data-workstation={workstation || undefined} dir="ltr" className={panelOpen ? "mx-auto grid w-full max-w-6xl items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]" : "contents"}>
     {panelOpen && <ChatSidePanel symbols={panelSymbols} onClose={() => setDismissedPanel(panelIndex)}>{visuals(messages[panelIndex])}</ChatSidePanel>}
     <div data-conversation={messages.length > 0 && !toolOpen ? "active" : undefined} data-orbit-chat={toolOpen ? "tool" : started ? "active" : "idle"} dir={language === "he" ? "rtl" : "ltr"} className={`mx-auto flex w-full ${toolOpen ? "max-w-5xl" : "max-w-3xl"} flex-col ${started ? "min-h-[calc(100vh-9rem)]" : "min-h-[calc(100vh-14rem)]"}`}>
-      {hashSnapshot && <SavedComparisonPanel snapshot={hashSnapshot} onClose={() => { setHashSnapshot(null); history.replaceState(null, "", location.pathname + location.search); }} />}
+      {hashSnapshot && <SavedComparisonPanel snapshot={hashSnapshot} onClose={() => { setHashSnapshot(null); history.replaceState(null, "", location.pathname + location.search); window.dispatchEvent(new HashChangeEvent("hashchange")); }} />}
       {!started && (
         <div className="orbit-welcome-mark">
           {centralOrb ? (user || guest
