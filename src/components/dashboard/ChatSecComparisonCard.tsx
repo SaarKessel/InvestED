@@ -128,8 +128,8 @@ export function ChatSecComparisonCard({ data, diff, readOnly = false }: { data: 
                       {v.computed && <span className="ms-1 rounded bg-muted px-1 text-[10px]">{T.calculated[lang]}</span>}
                       {v.detail ? (
                         <details className="text-[10px] text-muted-foreground" dir="auto">
-                          <summary className="cursor-pointer underline decoration-dotted underline-offset-2">{v.sub}</summary>
-                          <span className="mt-0.5 block">{v.detail}</span>
+                          <summary className="cursor-pointer whitespace-nowrap underline decoration-dotted underline-offset-2">{v.sub}</summary>
+                          <span className="mt-0.5 block min-w-48 max-w-64">{v.detail}</span>
                         </details>
                       ) : (
                         <span className="block text-[10px] text-muted-foreground" dir="auto">{v.sub}</span>
