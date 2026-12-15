@@ -44,10 +44,7 @@ export interface CompareMarginOk {
   citation: CompareCitation;
 }
 
-/** Refusal causes the comparison card can honestly distinguish. Legacy saved
- * snapshots may carry only "not-reported"; new values are additive. */
-export type CompareRefusalReason = "not-reported" | "not-yet-reported" | "metric-absent" | "ytd-only" | "annual-covers-quarter" | "unavailable" | "margin-not-computed";
-export interface CompareCellRefused { status: "refused"; reason: CompareRefusalReason }
+export interface CompareCellRefused { status: "refused"; reason: "not-reported" | "not-yet-reported" }
 
 export type CompareCell = CompareCellOk | CompareMarginOk | CompareCellRefused;
 
@@ -96,25 +93,11 @@ function citationOf(company: CompanyEntry, row: FactRow): CompareCitation {
 
 function latestCell(company: CompanyEntry, facts: CompanyFacts, metric: EarningsMetricKey, span: CompareSpan): CompareCell {
   const reported = facts.metrics[metric];
-  if (!reported) return { status: "refused", reason: "metric-absent" };
-  if (reported.unit !== UNIT[metric]) return { status: "refused", reason: "not-reported" };
+  if (reported?.unit !== UNIT[metric]) return { status: "refused", reason: "not-reported" };
   const rows = periodRows(reported, span, facts.fiscalYearEndMonth);
   const row = rows.at(-1);
-  // The newest quarter known from any metric. A year-to-date row ending at the
-  // anchor is evidence of cumulative-only reporting; an annual anchor means
-  // the newest filing covering the period is the annual report. Both are
-  // stated as facts about the covered data, never substituted as a quarter.
-  const anchor = span === "q" ? latestReportedQuarter(facts) : null;
-  const ytdAtAnchor = anchor ? reported.rows.some((r) => r.span === "ytd" && r.end === anchor.end) : false;
-  if (!row) {
-    if (ytdAtAnchor) return { status: "refused", reason: "ytd-only" };
-    return { status: "refused", reason: "not-reported" };
-  }
-  if (anchor && anchor.end > row.end) {
-    if (ytdAtAnchor) return { status: "refused", reason: "ytd-only" };
-    if (anchor.span === "fy") return { status: "refused", reason: "annual-covers-quarter" };
-    return { status: "refused", reason: "not-reported" };
-  }
+  if (!row) return { status: "refused", reason: "not-reported" };
+  if (span === "q" && (latestReportedQuarter(facts)?.end ?? "") > row.end) return { status: "refused", reason: "not-reported" };
   if (row.fy == null || row.fp == null) return { status: "refused", reason: "not-reported" };
   return { status: "ok", value: row.val, unit: UNIT[metric], period: { span, fy: row.fy, fp: row.fp, end: row.end }, citation: citationOf(company, row) };
 }
@@ -131,7 +114,7 @@ export function buildComparison(factsByTicker: Record<string, CompanyFacts>, req
     cells[metric] = {};
     for (const company of req.companies) {
       const facts = factsByTicker[company.ticker];
-      cells[metric][company.ticker] = facts ? latestCell(company, facts, metric, req.span) : { status: "refused", reason: "unavailable" };
+      cells[metric][company.ticker] = facts ? latestCell(company, facts, metric, req.span) : { status: "refused", reason: "not-reported" };
     }
   }
   const margin = FILING_CALCULATIONS.operatingMargin;
@@ -141,12 +124,12 @@ export function buildComparison(factsByTicker: Record<string, CompanyFacts>, req
     const op = cells[margin.numerator][company.ticker];
     const rev = cells[margin.denominator][company.ticker];
     if (!facts || op.status !== "ok" || rev.status !== "ok" || !("value" in op) || !("value" in rev) || op.period.end !== rev.period.end) {
-      cells.operatingMargin[company.ticker] = { status: "refused", reason: "margin-not-computed" };
+      cells.operatingMargin[company.ticker] = { status: "refused", reason: "not-reported" };
       continue;
     }
     const marginPct = margin.calculate(op.value, rev.value);
     if (marginPct === null) {
-      cells.operatingMargin[company.ticker] = { status: "refused", reason: "margin-not-computed" };
+      cells.operatingMargin[company.ticker] = { status: "refused", reason: "not-reported" };
       continue;
     }
     cells.operatingMargin[company.ticker] = {

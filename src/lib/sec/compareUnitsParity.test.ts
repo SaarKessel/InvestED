@@ -39,7 +39,7 @@ describe("SEC comparison: unit boundary v1", () => {
   it("does not present EUR revenue or its USD-based margin when the normal adapter delivers EUR", async () => {
     const table = await fixtureRun("EUR", "USD/shares");
     expect(table.cells.revenue.AAPL).toEqual({ status: "refused", reason: "not-reported" });
-    expect(table.cells.operatingMargin.AAPL).toEqual({ status: "refused", reason: "margin-not-computed" });
+    expect(table.cells.operatingMargin.AAPL).toEqual({ status: "refused", reason: "not-reported" });
     expect(table.cells.epsDiluted.AAPL).toMatchObject({ status: "ok", value: 2.75, unit: "USD/shares" });
     expect(table.cells.operatingMargin.MSFT).toMatchObject({ status: "ok", marginPct: 30 });
   });

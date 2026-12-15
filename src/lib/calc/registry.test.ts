@@ -51,7 +51,7 @@ describe("filing margin registry foundation", () => {
     const req = parseEarningsRequest("What was Apple operating margin in fiscal 2026?")!;
     expect(answerEarnings(facts, req)).toMatchObject({ status: "refused", reason: "not-reported" });
     const comparison = buildComparison({ AAPL: facts }, { companies: [req.company!], span: "fy", explicitSpan: true }, "2026-12-15");
-    expect(comparison.cells.operatingMargin.AAPL).toEqual({ status: "refused", reason: "margin-not-computed" });
+    expect(comparison.cells.operatingMargin.AAPL).toEqual({ status: "refused", reason: "not-reported" });
   });
   it("keeps missing latest Apple quarter a refusal in both callers", () => {
     const facts = fixture("AAPL");
@@ -59,6 +59,6 @@ describe("filing margin registry foundation", () => {
     const chat = answerEarnings(facts, req);
     const comparison = buildComparison({ AAPL: facts }, { companies: [req.company!], span: "q", explicitSpan: true }, "2026-12-15");
     expect(chat).toMatchObject({ status: "refused", reason: "not-reported" });
-    expect(comparison.cells.operatingMargin.AAPL).toEqual({ status: "refused", reason: "margin-not-computed" });
+    expect(comparison.cells.operatingMargin.AAPL).toEqual({ status: "refused", reason: "not-reported" });
   });
 });

@@ -21,11 +21,6 @@ const T: Record<string, Dict> = {
   checked: { en: "Checked", he: "נבדק" },
   calculated: { en: "Calculated", he: "מחושב" },
   noFigure: { en: "No verified figure", he: "אין נתון מאומת" },
-  "ytd-only": { en: "Only a year-to-date figure in the covered SEC data, not a standalone quarter", he: "בנתוני ה־SEC שבכיסוי יש רק נתון מצטבר מתחילת השנה, לא נתון לרבעון בנפרד" },
-  "annual-covers-quarter": { en: "No standalone quarter in the covered SEC data; the latest filing is the annual report", he: "אין נתון נפרד לרבעון בנתוני ה־SEC שבכיסוי; הדוח העדכני הוא הדוח השנתי" },
-  "metric-absent": { en: "This metric is not reported for this company in the covered SEC data", he: "המדד הזה לא מדווח עבור החברה בנתוני ה־SEC שבכיסוי" },
-  "unavailable": { en: "SEC data temporarily unavailable; try again later", he: "נתוני ה־SEC לא זמינים זמנית; נסו שוב מאוחר יותר" },
-  "margin-not-computed": { en: "Not computed: an input above has no verified figure", he: "לא חושב: לאחד המרכיבים אין נתון מאומת" },
   filing: { en: "SEC filing", he: "לדוח ב־SEC" },
   save: { en: "Save comparison", he: "שמירת ההשוואה" },
   saved: { en: "Saved, link copied", he: "נשמר, הקישור הועתק" },
@@ -41,11 +36,7 @@ const T: Record<string, Dict> = {
 };
 
 function cellText(cell: CompareCell, he: boolean, locale: string): { main: string; sub: string; accn?: string; url?: string; computed?: boolean } {
-  if (cell.status !== "ok") {
-    const lang = he ? "he" : "en";
-    const keyed = (T as Record<string, { en: string; he: string }>)[cell.reason];
-    return { main: "—", sub: keyed ? keyed[lang] : T.noFigure[lang] };
-  }
+  if (cell.status !== "ok") return { main: "—", sub: T.noFigure[he ? "he" : "en"] };
   const period = he ? `הסתיימה ב־${cell.period.end}` : `ended ${cell.period.end}`;
   if ("marginPct" in cell) return { main: `${cell.marginPct.toLocaleString(locale)}%`, sub: period, accn: cell.citation.accn, url: cell.citation.url, computed: true };
   return { main: formatEarningsValue(cell.value, cell.unit, he), sub: period, accn: cell.citation.accn, url: cell.citation.url };
