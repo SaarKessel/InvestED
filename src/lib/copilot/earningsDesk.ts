@@ -12,8 +12,8 @@
 // of substituting another figure.
 // ---------------------------------------------------------------------------
 
-import type { CompanyEntry, CompanyFacts, EarningsMetricKey, FactRow, MetricFacts } from "@/lib/sec/companyFacts";
-import { edgarFilingUrl } from "@/lib/sec/companyFacts";
+import type { CompanyEntry, CompanyFacts, EarningsMetricKey, FactRow, MetricFacts } from "../sec/companyFacts";
+import { edgarFilingUrl } from "../sec/companyFacts";
 
 export interface EarningsCompany extends CompanyEntry {
   name: { en: string; he: string };
