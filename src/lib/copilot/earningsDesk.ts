@@ -66,7 +66,7 @@ const METRIC_RES: [EarningsMetric, RegExp][] = [
   ["grossMargin", /\bgross margin\b|שוליים גולמיים|השוליים הגולמיים/i],
   ["epsDiluted", /\b(?:diluted )?eps\b|\bearnings per share\b|\bdiluted earnings per share\b|רווח(?: המדולל| מדולל)? למניה(?: המדולל| מדולל)?/i],
   ["operatingIncome", /\boperating (?:income|profit|earnings)\b|רווח תפעולי|הרווח התפעולי/i],
-  ["netIncome", /\bnet (?:income|profit|earnings)\b|\bearn(?:s|ed)?\b|\b(?:the )?bottom line\b|רווח נקי|הרווח הנקי/i],
+  ["netIncome", /\bnet (?:income|profit|earnings)\b|\bearn(?:s|ed)?\b|\b(?:the )?bottom line\b|רווח נקי|הרווח הנקי|(?<![א-ת])הרוויח(?:ה|ו)?(?![א-ת])/i],
   ["revenue", /\brevenues?\b|\bsales\b|\btop line\b|ה?הכנס(?:ות|ה)/i],
 ];
 

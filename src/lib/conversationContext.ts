@@ -381,7 +381,7 @@ function hasExplicitProfileContent(text: string): boolean {
 // =====================================================
 
 const COMPARISON_KEYWORDS =
-  /\bcompare\b|\bcomparison\b|\bversus\b|\bvs\b\.?|להשוות|השוואה|מול\s/i;
+  /\bcompare\b|\bcomparison\b|\bversus\b|\bvs\b\.?|להשוות|השוואה|(?<![א-ת])(?:השוו[יה]?|תשוו)\s+את\s|מול\s/i;
 
 const PROFILE_KEYWORDS =
   /investor\s+profile|my\s+profile|fit\s+my|suits?\s+me|פרופיל|מתאים\s+לי|מתאים\s+בשבילי|הפרופיל\s+שלי/i;
