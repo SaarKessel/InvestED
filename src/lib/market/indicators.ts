@@ -1,16 +1,13 @@
 // Pure deterministic technical calculations. Providers only retrieve/normalize data.
 import type { CandleDatum } from "../../types/index";
+import { RISK_CALCULATIONS } from "../calc/registry";
 
 const closes = (history: CandleDatum[]) => history.map((point) => point.close || point.price).filter(Number.isFinite);
 const round = (value: number, digits = 2) => Number(value.toFixed(digits));
 
 export function calculateVolatility(history: CandleDatum[]): number {
-  const values = closes(history);
-  if (values.length < 2) return 0;
-  const returns = values.slice(1).map((value, index) => values[index] > 0 ? (value - values[index]) / values[index] : 0);
-  const mean = returns.reduce((sum, value) => sum + value, 0) / returns.length;
-  const variance = returns.reduce((sum, value) => sum + (value - mean) ** 2, 0) / returns.length;
-  return round(Math.sqrt(variance) * 100);
+  // Single registered implementation: population stdev of simple returns, unannualized.
+  return RISK_CALCULATIONS.historyVolatilityPct.calculate(closes(history));
 }
 
 export function calculateRsi(history: CandleDatum[], period = 14): number | null {

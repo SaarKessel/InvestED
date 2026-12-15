@@ -35,3 +35,72 @@ export const FILING_CALCULATIONS = {
   operatingMargin: { ...MARGIN, numerator: "operatingIncome" },
   netMargin: { ...MARGIN, numerator: "netIncome" },
 } as const satisfies Record<FilingMarginId, FilingMarginDefinition>;
+
+// Volatility calculations: one shared arithmetic core, with each caller's
+// existing semantics recorded explicitly. The two current paths disagree by
+// design (population vs sample dispersion, unannualized vs annualized, whole
+// series vs rolling window), so both keep their own definition here instead
+// of collapsing into one formula. No caller output changes.
+export type RiskCalculationId = "historyVolatilityPct" | "rollingAnnualizedVolatilityPct";
+
+function guardedSimpleReturns(values: readonly number[]): number[] {
+  return values.slice(1).map((value, index) => {
+    const prior = values[index];
+    return prior > 0 ? (value - prior) / prior : 0;
+  });
+}
+
+/** "population" divides by n (indicators path); "sample" divides by n-1 (report-card path). */
+function stdev(values: readonly number[], kind: "population" | "sample"): number {
+  const m = values.reduce((sum, v) => sum + v, 0) / values.length;
+  const divisor = kind === "population" ? values.length : values.length - 1;
+  return Math.sqrt(values.reduce((sum, v) => sum + (v - m) ** 2, 0) / divisor);
+}
+
+type HistoryVolatilityDefinition = {
+  input: "close-series";
+  returns: "simple, zero-guard on non-positive base";
+  dispersion: "population-stdev";
+  annualized: false;
+  outputUnit: "%";
+  decimalPlaces: 2;
+  insufficientData: 0;
+  calculate: (closes: readonly number[]) => number;
+};
+
+type RollingVolatilityDefinition = {
+  input: "return-window";
+  returns: "simple, pre-cleaned positive closes";
+  dispersion: "sample-stdev";
+  annualized: "sqrt(periods-per-year)";
+  outputUnit: "%";
+  decimalPlaces: 2;
+  calculate: (windowReturns: readonly number[], periodsPerYear: number) => number;
+};
+
+export const RISK_CALCULATIONS = {
+  historyVolatilityPct: {
+    input: "close-series",
+    returns: "simple, zero-guard on non-positive base",
+    dispersion: "population-stdev",
+    annualized: false,
+    outputUnit: "%",
+    decimalPlaces: 2,
+    insufficientData: 0,
+    calculate: (closes: readonly number[]): number => {
+      // Preserve the indicators edge semantics: fewer than two closes yields 0, never null.
+      if (closes.length < 2) return 0;
+      return Number((stdev(guardedSimpleReturns(closes), "population") * 100).toFixed(2));
+    },
+  },
+  rollingAnnualizedVolatilityPct: {
+    input: "return-window",
+    returns: "simple, pre-cleaned positive closes",
+    dispersion: "sample-stdev",
+    annualized: "sqrt(periods-per-year)",
+    outputUnit: "%",
+    decimalPlaces: 2,
+    calculate: (windowReturns: readonly number[], periodsPerYear: number): number =>
+      Number((stdev(windowReturns, "sample") * Math.sqrt(periodsPerYear) * 100).toFixed(2)),
+  },
+} as const satisfies Record<RiskCalculationId, HistoryVolatilityDefinition | RollingVolatilityDefinition>;

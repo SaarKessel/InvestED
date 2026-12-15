@@ -12,6 +12,7 @@
 
 import type { CandleDatum } from "../../types/index.js";
 import { computePerformance, cleanSeries, detectPeriodsPerYear, type Metric, type PerformanceReport, type PricePoint } from "../backtest/performance.js";
+import { RISK_CALCULATIONS } from "../calc/registry.js";
 import { simulate, type SimOptions, type SimResult } from "./backtest.js";
 import type { RuleStrategy } from "./rules.js";
 
@@ -76,9 +77,8 @@ export function rollingVolatility(equity: PricePoint[], windowBars = 30): Metric
   const out: RollingVol["points"] = [];
   for (let end = windowBars; end <= rets.length; end++) {
     const w = rets.slice(end - windowBars, end);
-    const m = w.reduce((a, b) => a + b, 0) / w.length;
-    const sd = Math.sqrt(w.reduce((s, v) => s + (v - m) ** 2, 0) / (w.length - 1));
-    out.push({ date: points[end].date, volPct: r2(sd * Math.sqrt(ppy) * 100) });
+    // Single registered implementation: sample stdev of the window, annualized.
+    out.push({ date: points[end].date, volPct: RISK_CALCULATIONS.rollingAnnualizedVolatilityPct.calculate(w, ppy) });
   }
   return computed({ windowBars, points: out });
 }
