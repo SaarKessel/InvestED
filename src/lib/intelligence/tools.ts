@@ -12,6 +12,7 @@ import { loadFx, type FxRequest, type FxResult } from "@/lib/copilot/fxDesk";
 import { loadWb, type WbRequest, type WbResult } from "@/lib/copilot/worldBankDesk";
 import { loadFilings, type FilingsRequest, type FilingsResult } from "@/lib/copilot/filingsDesk";
 import { loadEarnings, type EarningsAnswer, type EarningsRequest } from "@/lib/copilot/earningsDesk";
+import { loadComparison, type CompareRequest, type CompareResult } from "@/lib/sec/compareDesk";
 import { loadEtf, type EtfRequest, type EtfResult } from "@/lib/copilot/etfDesk";
 import { loadDividends, type DividendRequest, type DividendResult } from "@/lib/copilot/dividendDesk";
 import { lookupSymbol, type SymbolInfo } from "@/lib/copilot/symbolDesk";
@@ -29,7 +30,7 @@ import type { TrustClass } from "./verificationEngine";
 
 import { loadHistoricalClose, historicalCloseProvenance, type CloseRequest } from '@/lib/copilot/historicalClose';
 
-export type ToolId = "calc" | "math" | "fx" | "wb" | "macro" | "filings" | "earnings" | "etf" | "symbol" | "scenario" | "risk" | "rssnews" | "marketsim" | "ledger" | "oos" | "copyfund" | "dividends" | "historicalclose" | "companyquote" | "companynews";
+export type ToolId = "calc" | "math" | "fx" | "wb" | "macro" | "filings" | "earnings" | "etf" | "symbol" | "scenario" | "risk" | "rssnews" | "marketsim" | "ledger" | "oos" | "copyfund" | "comparesec" | "dividends" | "historicalclose" | "companyquote" | "companynews";
 export type Domain = "finance" | "market" | "knowledge" | "news";
 export interface ToolSpec { id: ToolId; domain: Domain; title: Bi; trust: TrustClass; network: boolean }
 export type ToolOutcome<T = unknown> = { ok: true; result: ToolResult<T> } | { ok: false; reason: "denied" | "unavailable" | "unknown_tool" };
@@ -46,6 +47,7 @@ export const TOOL_SPECS: Record<ToolId, ToolSpec> = {
   macro: { id: "macro", domain: "market", title: b("ECB rate and IMF outlook", "ריבית ה-ECB ותחזית ה-IMF"), trust: "DATA", network: true },
   filings: { id: "filings", domain: "market", title: b("Institutional holdings (SEC 13F)", "החזקות מוסדיות (SEC 13F)"), trust: "DATA", network: true },
   earnings: { id: "earnings", domain: "market", title: b("Company reported financials (SEC EDGAR)", "נתונים שדיווחה חברה (SEC EDGAR)"), trust: "DATA", network: true },
+  comparesec: { id: "comparesec", domain: "market", title: b("Company comparison from SEC filings", "השוואת חברות מדוחות SEC"), trust: "DATA", network: true },
   etf: { id: "etf", domain: "market", title: b("ETF holdings (SEC N-PORT)", "החזקות קרן סל (SEC N-PORT)"), trust: "DATA", network: true },
   historicalclose: { id: "historicalclose", domain: "market", title: b("Historical daily close", "מחיר סגירה היסטורי"), trust: "DATA", network: true },
   companyquote: { id: "companyquote", domain: "market", title: b("Company price", "מחיר מניה"), trust: "DATA", network: true },
@@ -92,6 +94,13 @@ const ADAPTERS: Record<ToolId, Adapter> = {
     const a: EarningsAnswer = v.answer;
     return wrap("earnings", a, { source: b("SEC EDGAR: XBRL company facts", "SEC EDGAR: נתוני XBRL רשמיים של החברה"), asOf: a.period?.end, state: a.margin || a.compare ? "calculated" : "provider",
       note: b("Figures exactly as filed with the SEC, each with its fiscal period, form and filing date. A margin or year-over-year change is computed and shows its formula. GAAP as reported, not adjusted. Not advice.", "נתונים כפי שהוגשו ל-SEC, כל אחד עם התקופה, הטופס ותאריך ההגשה שלו. שוליים או שינוי מול שנה קודמת מחושבים ומוצגים עם הנוסחה. GAAP כפי שדווח, לא מתואם. לא ייעוץ.") });
+  }) as Adapter,
+  comparesec: (async (req: CompareRequest) => {
+    const v = await loadComparison(req);
+    if (!v) return null;
+    const a: CompareResult = v;
+    return wrap("comparesec", a, { source: b("SEC EDGAR: XBRL company facts", "SEC EDGAR: נתוני XBRL רשמיים של החברות"), asOf: a.generatedAt, state: "provider",
+      note: b("Same metrics, definitions and span for every company, figures exactly as filed, each with its fiscal period, form and filing date. Operating margin is computed from the raw figures. GAAP as reported, not adjusted. Not advice.", "אותם מדדים, הגדרות וטווח זמן לכל החברות, נתונים כפי שהוגשו ל-SEC, כל אחד עם התקופה, הטופס ותאריך ההגשה שלו. השוליים התפעוליים מחושבים מהנתונים הגולמיים. GAAP כפי שדווח, לא מתואם. לא ייעוץ.") });
   }) as Adapter,
   etf: (async (req: EtfRequest) => {
     const v: EtfResult | null = await loadEtf(req);

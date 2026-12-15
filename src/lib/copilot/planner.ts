@@ -16,6 +16,7 @@ import { parseCompanyAsk } from "./companyDesk";
 import { parseDividendRequest, type DividendRequest } from "./dividendDesk";
 import { parseFilingsRequest, type FilingsRequest } from "./filingsDesk";
 import { parseEarningsRequest, type EarningsRequest } from "./earningsDesk";
+import { parseCompareRequest, type CompareRequest } from "@/lib/sec/compareDesk";
 import { planLedgerRequest } from "@/lib/predictions/ledgerDesk";
 import type { LedgerRequest } from "@/lib/predictions/ledger";
 import { parseFxRequest, type FxRequest } from "./fxDesk";
@@ -26,10 +27,10 @@ import { TRUST_LABEL } from "@/lib/intelligence/provenance";
 import type { TrustClass } from "@/lib/intelligence/verificationEngine";
 import type { ToolId } from "@/lib/intelligence/tools";
 
-export type Route = "tool" | "career" | "learnpath" | "site" | "calc" | "math" | "fx" | "wb" | "macro" | "filings" | "earnings" | "etf" | "dividends" | "scenario" | "marketsim" | "ledger" | "oos" | "copyfund" | "desk" | "historicalclose" | "quote" | "companynews" | "copilot";
+export type Route = "tool" | "career" | "learnpath" | "site" | "calc" | "math" | "fx" | "wb" | "macro" | "filings" | "earnings" | "etf" | "dividends" | "scenario" | "marketsim" | "ledger" | "oos" | "copyfund" | "comparesec" | "desk" | "historicalclose" | "quote" | "companynews" | "copilot";
 export interface Bi { en: string; he: string }
 export interface TraceStep { text: Bi; trust?: TrustClass }
-export interface Plan { /** registry tool ids this route runs, in order */ tools: ToolId[]; route: Route; toolPath?: string; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxRequest; wb?: WbRequest; macro?: MacroRequest; filings?: FilingsRequest; earnings?: EarningsRequest; etf?: EtfRequest; dividends?: DividendRequest; historicalclose?: CloseRequest; quote?: { symbol: string }; companynews?: { symbol: string }; ledger?: LedgerRequest; oos?: OosRequest; copyfund?: CopyFundRequest; scenario?: ScenarioPart[]; marketsim?: MarketEventInput; desk?: DataDeskKind; trace: TraceStep[] }
+export interface Plan { /** registry tool ids this route runs, in order */ tools: ToolId[]; route: Route; toolPath?: string; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxRequest; wb?: WbRequest; macro?: MacroRequest; filings?: FilingsRequest; earnings?: EarningsRequest; etf?: EtfRequest; dividends?: DividendRequest; historicalclose?: CloseRequest; quote?: { symbol: string }; companynews?: { symbol: string }; ledger?: LedgerRequest; oos?: OosRequest; copyfund?: CopyFundRequest; comparesec?: CompareRequest; scenario?: ScenarioPart[]; marketsim?: MarketEventInput; desk?: DataDeskKind; trace: TraceStep[] }
 const b = (en: string, he: string): Bi => ({ en, he });
 
 export function planQuestion(text: string, contextSymbol: string | null = null): Plan {
@@ -64,6 +65,11 @@ export function planQuestion(text: string, contextSymbol: string | null = null):
   if (filings) return { tools: ["filings"], route: "filings", filings, trace: [
     { text: b("Recognized a question about an institutional manager's holdings.", "זיהיתי שאלה על החזקות של מנהל מוסדי.") },
     { text: b("Loaded the manager's latest Form 13F from SEC EDGAR and showed the top holdings exactly as reported, with the report date. 13F is delayed and long-only.", "טענתי את טופס 13F האחרון של המנהל מ-SEC EDGAR והצגתי את ההחזקות הגדולות בדיוק כפי שדווחו, עם תאריך הדוח. 13F מתפרסם באיחור וכולל רק פוזיציות לונג."), trust: "DATA" },
+    { text: b("No model chose or changed any number.", "אף מודל לא בחר או שינה מספר.") }] };
+  const comparesec = parseCompareRequest(text);
+  if (comparesec) return { tools: ["comparesec"], route: "comparesec", comparesec, trace: [
+    { text: b("Recognized a request to compare companies' reported financials.", "זיהיתי בקשה להשוות נתונים שדיווחו חברות.") },
+    { text: b("Loaded each company's official filings data from SEC EDGAR and put the same metrics, definitions and span side by side. Every figure keeps its own fiscal period, form and filing date, and the margin is computed from the raw figures. A missing figure is marked, not replaced.", "טענתי את נתוני הדוחות הרשמיים של כל חברה מ-SEC EDGAR והצגתי אותם מדדים, אותן הגדרות ואותו טווח זמן זה לצד זה. כל מספר שומר את התקופה, הטופס ותאריך ההגשה שלו, והשוליים מחושבים מהנתונים הגולמיים. נתון חסר מסומן, לא מוחלף."), trust: "DATA" },
     { text: b("No model chose or changed any number.", "אף מודל לא בחר או שינה מספר.") }] };
   const earnings = parseEarningsRequest(text, contextSymbol);
   if (earnings) return { tools: ["earnings"], route: "earnings", earnings, trace: [

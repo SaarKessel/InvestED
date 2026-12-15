@@ -136,7 +136,7 @@ export function parseEarningsRequest(text: string, contextSymbol: string | null 
  * A week-based close can land a few days on either side of month end.
  * Reject windows we cannot label rather than treating a later comparative filing as the requested period.
  */
-function fiscalLabel(end: string, fyEndMonth: number, span: "fy" | "q"): { fy: number; fp: string } | null {
+export function fiscalLabel(end: string, fyEndMonth: number, span: "fy" | "q"): { fy: number; fp: string } | null {
   const dt = new Date(end);
   if (!Number.isFinite(dt.getTime()) || !Number.isInteger(fyEndMonth) || fyEndMonth < 1 || fyEndMonth > 12) return null;
   const calendarMonth = dt.getUTCMonth();
@@ -153,7 +153,7 @@ function fiscalLabel(end: string, fyEndMonth: number, span: "fy" | "q"): { fy: n
   return null;
 }
 
-function periodRows(facts: MetricFacts | undefined, span: "fy" | "q", month: number): FactRow[] {
+export function periodRows(facts: MetricFacts | undefined, span: "fy" | "q", month: number): FactRow[] {
   if (!facts) return [];
   return facts.rows.flatMap((r) => {
     if (r.span !== span) return [];
@@ -167,7 +167,7 @@ function periodRows(facts: MetricFacts | undefined, span: "fy" | "q", month: num
 /** For latest quarter, the newest annual filing is evidence of the Q4 close,
  * not evidence of any standalone quarter value. It can block a silent fallback to Q3.
  */
-function latestReportedQuarter(facts: CompanyFacts): FactRow | null {
+export function latestReportedQuarter(facts: CompanyFacts): FactRow | null {
   const rows = Object.values(facts.metrics).flatMap((m) => [
     ...periodRows(m, "q", facts.fiscalYearEndMonth),
     ...periodRows(m, "fy", facts.fiscalYearEndMonth).map((r) => ({...r, fp: "Q4"})),
@@ -363,3 +363,6 @@ export function formatEarningsPeriod(p: NonNullable<EarningsAnswer["period"]>, h
   }
   return he ? `רבעון ${p.fp} של שנת הכספים ${p.fy} (הסתיים ב־${end})` : `fiscal ${p.fp} ${p.fy} (quarter ended ${end})`;
 }
+
+/** Aliases for the comparison desk; same functions, import-cycle-safe names. */
+export { fiscalLabel as fiscalLabelOf, periodRows as periodRowsOf, latestReportedQuarter as latestReportedQuarterOf };

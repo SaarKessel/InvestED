@@ -685,8 +685,10 @@
  },
  {
   "q": "compare AAPL and MSFT",
-  "route": "copilot",
-  "tools": [],
+  "route": "comparesec",
+  "tools": [
+   "comparesec"
+  ],
   "intent": "comparison",
   "engines": [
    "market"
@@ -729,8 +731,10 @@
  },
  {
   "q": "השווה בין AAPL ל-MSFT",
-  "route": "copilot",
-  "tools": [],
+  "route": "comparesec",
+  "tools": [
+   "comparesec"
+  ],
   "intent": "comparison",
   "engines": [
    "market"

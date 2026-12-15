@@ -13,6 +13,7 @@ import { ChatMarketSimCard } from "./ChatMarketSimCard";
 import { ChatWbCard } from "./ChatWbCard";
 import { ChatFilingsCard } from "./ChatFilingsCard";
 import { ChatEarningsCard } from "./ChatEarningsCard";
+import { ChatSecComparisonCard } from "./ChatSecComparisonCard";
 import { ChatMacroCard } from "./ChatMacroCard";
 import { ChatEtfCard } from "./ChatEtfCard";
 import { ChatDividendCard } from "./ChatDividendCard";
@@ -37,6 +38,7 @@ export interface ResultCardHost {
   wb?: React.ComponentProps<typeof ChatWbCard>["data"] | null;
   filings?: React.ComponentProps<typeof ChatFilingsCard>["data"] | null;
   earnings?: React.ComponentProps<typeof ChatEarningsCard>["data"] | null;
+  comparesec?: React.ComponentProps<typeof ChatSecComparisonCard>["data"] | null;
   etf?: React.ComponentProps<typeof ChatEtfCard>["data"] | null;
   macro?: React.ComponentProps<typeof ChatMacroCard>["data"] | null;
   dividends?: React.ComponentProps<typeof ChatDividendCard>["data"] | null;
@@ -64,6 +66,7 @@ const RESULT_CARDS: Record<ResultKey, Renderer> = {
   wb: ((data: Props<ResultCardHost["wb"]>["data"]) => <ChatWbCard data={data} />) as unknown as Renderer,
   filings: ((data: Props<ResultCardHost["filings"]>["data"]) => <ChatFilingsCard data={data} />) as unknown as Renderer,
   earnings: ((data: Props<ResultCardHost["earnings"]>["data"]) => <ChatEarningsCard data={data} />) as unknown as Renderer,
+  comparesec: ((data: Props<ResultCardHost["comparesec"]>["data"]) => <ChatSecComparisonCard data={data} />) as unknown as Renderer,
   macro: ((data: Props<ResultCardHost["macro"]>["data"]) => <ChatMacroCard data={data} />) as unknown as Renderer,
   etf: ((data: Props<ResultCardHost["etf"]>["data"]) => <ChatEtfCard data={data} />) as unknown as Renderer,
   dividends: ((data: Props<ResultCardHost["dividends"]>["data"]) => <ChatDividendCard data={data} />) as unknown as Renderer,

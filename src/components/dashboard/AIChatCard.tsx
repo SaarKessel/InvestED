@@ -89,6 +89,9 @@ import type { CopyFundResult } from "@/lib/copilot/copyFundDesk";
 import { type DividendResult } from "@/lib/copilot/dividendDesk";
 import { type FilingsResult } from "@/lib/copilot/filingsDesk";
 import { type EarningsAnswer } from "@/lib/copilot/earningsDesk";
+import { SavedComparisonPanel } from "./ChatSecComparisonCard";
+import { decodeSnapshot } from "@/lib/sec/compareSnapshot";
+import { type CompareResult as SecCompareResult } from "@/lib/sec/compareDesk";
 import { type FxResult } from "@/lib/copilot/fxDesk";
 import { type MathDeskResult } from "@/lib/copilot/mathDesk";
 import { ChatLearnPath } from "./ChatLearnPath";
@@ -108,7 +111,7 @@ import { Loader } from "@/components/ui/easyui/Loader";
 
 /** Minimum BM25 score for a retrieved passage to be shown; weaker matches are noise. */
 const MIN_RETRIEVE_SCORE = 3;
-interface Message { ledger?: LedgerResult | null; dividends?: DividendResult | null; copyfund?: CopyFundResult | null; oos?: OosDeskResult | null; retrieved?: Passage[]; prov?: Provenance; agent?: { id: string | null; switchTo?: string }; deep?: { steps: number; reworded: boolean }; trace?: TraceStep[]; role: "user" | "copilot"; fileNote?: string; fromFile?: boolean; text: string; response?: CopilotResponse; careerLaunch?: boolean; siteCaps?: SiteCapability[]; desk?: DataDeskResult; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxResult | null; fxFailed?: boolean; symbol?: SymbolInfo; wb?: WbResult | null; filings?: FilingsResult | null; earnings?: EarningsAnswer | null; etf?: EtfResult | null; macro?: MacroResult | null; scenario?: ScenarioPart[]; marketsim?: MarketEventResult; historicalclose?: HistoricalClose | null; quote?: QuoteResult | null; companynews?: CompanyNewsResult | null; learnPath?: boolean; question?: string; knowledge?: KnowledgeItem[]; }
+interface Message { ledger?: LedgerResult | null; dividends?: DividendResult | null; copyfund?: CopyFundResult | null; oos?: OosDeskResult | null; retrieved?: Passage[]; prov?: Provenance; agent?: { id: string | null; switchTo?: string }; deep?: { steps: number; reworded: boolean }; trace?: TraceStep[]; role: "user" | "copilot"; fileNote?: string; fromFile?: boolean; text: string; response?: CopilotResponse; careerLaunch?: boolean; siteCaps?: SiteCapability[]; desk?: DataDeskResult; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxResult | null; fxFailed?: boolean; symbol?: SymbolInfo; wb?: WbResult | null; filings?: FilingsResult | null; earnings?: EarningsAnswer | null; comparesec?: SecCompareResult | null; etf?: EtfResult | null; macro?: MacroResult | null; scenario?: ScenarioPart[]; marketsim?: MarketEventResult; historicalclose?: HistoricalClose | null; quote?: QuoteResult | null; companynews?: CompanyNewsResult | null; learnPath?: boolean; question?: string; knowledge?: KnowledgeItem[]; }
 
 export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { workstation?: boolean; onHomeEngage?: () => void; homeTint?: string } = {}) {
   const { t, language, setLanguage } = useLanguage();
@@ -134,6 +137,10 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
   const [question, setQuestion] = useState("");
   const homeTyping = useRef(false);
   const [learnPrompt, setLearnPrompt] = useState<string | null>(null);
+  const [hashSnapshot, setHashSnapshot] = useState<SecCompareResult | null>(() => {
+    const match = location.hash.match(/#comparison=([A-Za-z0-9_-]+)/);
+    return match ? decodeSnapshot(match[1]) : null;
+  });
   const [messages, setMessages] = useState<Message[]>([]);
   const [dismissedPanel, setDismissedPanel] = useState<number | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
@@ -651,6 +658,15 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
       push( { role: "copilot", trace: flOut.ok ? [...trace, { text: dataCheckLine(flOut.result), trust: "ANALYSIS" as const }] : trace, text: filings ? (he ? "הנה ההחזקות כפי שדווחו ל-SEC:" : "Here are the holdings as reported to the SEC:") : (he ? "לא הצלחתי לטעון עכשיו את הדוח מ-SEC, ולכן לא מציגה כלום. נסו שוב בעוד רגע." : "I could not load that filing from the SEC right now, so I am not showing anything. Try again in a moment."), filings, prov: flOut.ok ? flOut.result.provenance : undefined });
       return;
     }
+    if (plan.comparesec) {
+      const cOut = await runTool<SecCompareResult>(plan.tools[0], plan.comparesec, { agentId: pickedAgent });
+      const comparesec = cOut.ok ? cOut.result.value : null;
+      const he = /[א-ת]/.test(text);
+      push({ role: "copilot", trace: cOut.ok && comparesec ? [...trace, { text: dataCheckLine(cOut.result), trust: "ANALYSIS" as const }] : trace.slice(0, 1),
+        text: comparesec ? (he ? "הנה ההשוואה לפי הדוחות הרשמיים:" : "Here is the comparison from official filings:") : (he ? "לא הצלחתי לטעון את נתוני הדוחות מ-SEC עכשיו. נסו שוב בעוד רגע." : "I could not load the SEC filing data right now. Try again in a moment."),
+        comparesec, prov: cOut.ok && comparesec ? cOut.result.provenance : undefined });
+      return;
+    }
     if (plan.earnings) {
       const eOut = await runTool<EarningsAnswer>(plan.tools[0], plan.earnings, { agentId: pickedAgent });
       const earnings = eOut.ok ? eOut.result.value : null;
@@ -833,6 +849,7 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
     <div data-workstation={workstation || undefined} dir="ltr" className={panelOpen ? "mx-auto grid w-full max-w-6xl items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]" : "contents"}>
     {panelOpen && <ChatSidePanel symbols={panelSymbols} onClose={() => setDismissedPanel(panelIndex)}>{visuals(messages[panelIndex])}</ChatSidePanel>}
     <div data-conversation={messages.length > 0 && !toolOpen ? "active" : undefined} data-orbit-chat={toolOpen ? "tool" : started ? "active" : "idle"} dir={language === "he" ? "rtl" : "ltr"} className={`mx-auto flex w-full ${toolOpen ? "max-w-5xl" : "max-w-3xl"} flex-col ${started ? "min-h-[calc(100vh-9rem)]" : "min-h-[calc(100vh-14rem)]"}`}>
+      {hashSnapshot && <SavedComparisonPanel snapshot={hashSnapshot} onClose={() => { setHashSnapshot(null); history.replaceState(null, "", location.pathname + location.search); }} />}
       {!started && (
         <div className="orbit-welcome-mark">
           {centralOrb ? (user || guest
