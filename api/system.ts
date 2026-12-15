@@ -13,7 +13,6 @@ import nportHandler from "../src/lib/api/nportHandler.js";
 import researchDebateHandler from "../src/lib/api/researchDebateHandler.js";
 import researchBriefHandler from "../src/lib/api/researchBriefHandler.js";
 import sec13fHandler from "../src/lib/api/sec13fHandler.js";
-import secFactsHandler from "../src/lib/api/secFactsHandler.js";
 
 type Req = { query?: Record<string, string | string[] | undefined>; method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type Res = { setHeader(n: string, v: string): void; status(c: number): { json(b: unknown): void } };
@@ -25,7 +24,6 @@ export default async function handler(req: Req, res: Res) {
   if (fn === "persona-facts") return personaFactsHandler(req, res);
   if (fn === "health") return healthHandler(req, res);
   if (fn === "sec-13f") return sec13fHandler(req, res);
-  if (fn === "sec-facts") return secFactsHandler(req, res);
   if (fn === "sec-nport") return nportHandler(req, res);
   if (fn === "imf-weo") return imfHandler(req, res);
   if (fn === "research-brief") return researchBriefHandler(req, res);

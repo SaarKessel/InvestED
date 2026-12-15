@@ -11,7 +11,6 @@ import { agentMayUse } from "@/lib/agents";
 import { loadFx, type FxRequest, type FxResult } from "@/lib/copilot/fxDesk";
 import { loadWb, type WbRequest, type WbResult } from "@/lib/copilot/worldBankDesk";
 import { loadFilings, type FilingsRequest, type FilingsResult } from "@/lib/copilot/filingsDesk";
-import { loadEarnings, type EarningsAnswer, type EarningsRequest } from "@/lib/copilot/earningsDesk";
 import { loadEtf, type EtfRequest, type EtfResult } from "@/lib/copilot/etfDesk";
 import { loadDividends, type DividendRequest, type DividendResult } from "@/lib/copilot/dividendDesk";
 import { lookupSymbol, type SymbolInfo } from "@/lib/copilot/symbolDesk";
@@ -29,7 +28,7 @@ import type { TrustClass } from "./verificationEngine";
 
 import { loadHistoricalClose, historicalCloseProvenance, type CloseRequest } from '@/lib/copilot/historicalClose';
 
-export type ToolId = "calc" | "math" | "fx" | "wb" | "macro" | "filings" | "earnings" | "etf" | "symbol" | "scenario" | "risk" | "rssnews" | "marketsim" | "ledger" | "oos" | "copyfund" | "dividends" | "historicalclose" | "companyquote" | "companynews";
+export type ToolId = "calc" | "math" | "fx" | "wb" | "macro" | "filings" | "etf" | "symbol" | "scenario" | "risk" | "rssnews" | "marketsim" | "ledger" | "oos" | "copyfund" | "dividends" | "historicalclose" | "companyquote" | "companynews";
 export type Domain = "finance" | "market" | "knowledge" | "news";
 export interface ToolSpec { id: ToolId; domain: Domain; title: Bi; trust: TrustClass; network: boolean }
 export type ToolOutcome<T = unknown> = { ok: true; result: ToolResult<T> } | { ok: false; reason: "denied" | "unavailable" | "unknown_tool" };
@@ -45,7 +44,6 @@ export const TOOL_SPECS: Record<ToolId, ToolSpec> = {
   wb: { id: "wb", domain: "market", title: b("Country statistics", "נתוני מדינה"), trust: "DATA", network: true },
   macro: { id: "macro", domain: "market", title: b("ECB rate and IMF outlook", "ריבית ה-ECB ותחזית ה-IMF"), trust: "DATA", network: true },
   filings: { id: "filings", domain: "market", title: b("Institutional holdings (SEC 13F)", "החזקות מוסדיות (SEC 13F)"), trust: "DATA", network: true },
-  earnings: { id: "earnings", domain: "market", title: b("Company reported financials (SEC EDGAR)", "נתונים שדיווחה חברה (SEC EDGAR)"), trust: "DATA", network: true },
   etf: { id: "etf", domain: "market", title: b("ETF holdings (SEC N-PORT)", "החזקות קרן סל (SEC N-PORT)"), trust: "DATA", network: true },
   historicalclose: { id: "historicalclose", domain: "market", title: b("Historical daily close", "מחיר סגירה היסטורי"), trust: "DATA", network: true },
   companyquote: { id: "companyquote", domain: "market", title: b("Company price", "מחיר מניה"), trust: "DATA", network: true },
@@ -85,13 +83,6 @@ const ADAPTERS: Record<ToolId, Adapter> = {
     const v: FilingsResult | null = await loadFilings(req);
     return v && wrap("filings", v, { source: b("SEC EDGAR: Form 13F-HR information table", "SEC EDGAR: טבלת המידע של טופס 13F-HR"), asOf: v.reportDate, state: "live",
       note: b("As reported by the manager, up to 45 days after quarter end. Long positions in US-listed securities only. Not a live portfolio and not advice.", "כפי שדווח על ידי המנהל, עד 45 יום אחרי סוף הרבעון. רק פוזיציות לונג בניירות אמריקאיים. לא תיק חי ולא ייעוץ.") });
-  }) as Adapter,
-  earnings: (async (req: EarningsRequest) => {
-    const v = await loadEarnings(req);
-    if (!v) return null;
-    const a: EarningsAnswer = v.answer;
-    return wrap("earnings", a, { source: b("SEC EDGAR: XBRL company facts", "SEC EDGAR: נתוני XBRL רשמיים של החברה"), asOf: a.period?.end ?? a.latestAvailableEnd, state: "live",
-      note: b("Figures exactly as filed with the SEC, each with its fiscal period, form and filing date. A margin or year-over-year change is computed and shows its formula. GAAP as reported, not adjusted. Not advice.", "נתונים כפי שהוגשו ל-SEC, כל אחד עם התקופה, הטופס ותאריך ההגשה שלו. שוליים או שינוי מול שנה קודמת מחושבים ומוצגים עם הנוסחה. GAAP כפי שדווח, לא מתואם. לא ייעוץ.") });
   }) as Adapter,
   etf: (async (req: EtfRequest) => {
     const v: EtfResult | null = await loadEtf(req);

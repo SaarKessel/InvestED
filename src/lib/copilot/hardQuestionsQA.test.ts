@@ -28,37 +28,3 @@ it.each([
 ] as const)('holdout: records scope in a follow-up: %s',async(q,v)=>{const {needsDatedCompanyPrice}=await import('./companyDesk');expect(needsDatedCompanyPrice(q,'AAPL')).toBe(v);});
 it.each(['Calculate 24 / 3; what is the inflation target in Germany?', 'חשב 24 / 3; מה יעד האינפלציה בגרמניה?'])('holdout: safe calculation and scoped explanation in one reply: %s',q=>expect(planExplicitRequest(q)?.steps.map(s=>s.plan?.route ?? s.clarification)).toEqual(['math','wb-scope']));
 it.each(['What did Apple cost yesterday?; calculate 2 + 2', 'מה היה מחיר מניית אפל אתמול?; חשב 2 + 2'])('holdout: mixed dated-price request keeps the valid calculation: %s',q=>expect(planExplicitRequest(q)?.steps.map(s=>s.plan?.route ?? s.clarification)).toEqual(['dated-price','math']));
-
-// Attack cases for the filing-grounded earnings desk: routing, period traps, refusals.
-it.each([
-  'What was Apple revenue in fiscal 2026?',
-  'מה היו ההכנסות של אפל בשנת הכספים 2026?',
-  'What was NVIDIA operating margin in the latest reported quarter?',
-  'מה התזרים התפעולי של אפל ברבעון השלישי של שנת הכספים 2026?',
-])('routes reported-financials questions to the earnings desk: %s', q => expect(planQuestion(q).route).toBe('earnings'));
-it.each([
-  'What was Apple stock price on 2024-03-01?',
-  'מה היה מחיר מניית אפל ב-2024-03-01?',
-  'What are the latest headlines for Tesla in 2026?',
-  'מה הדיבידנד של קוקה־קולה?',
-])('never routes price, news or dividend questions to the earnings desk: %s', q => expect(planQuestion(q).route).not.toBe('earnings'));
-it('never answers a future period or a forecast from filings', async () => {
-  const { parseEarningsRequest, answerEarnings } = await import('./earningsDesk');
-  const { readFileSync } = await import('node:fs');
-  const { join } = await import('node:path');
-  const NFLX = JSON.parse(readFileSync(join(__dirname, '../benchmark/fixtures/NFLX.json'), 'utf8'));
-  const a = answerEarnings(NFLX, parseEarningsRequest('What was Netflix revenue in Q4 2026?')!);
-  expect(a.status).toBe('refused');
-  expect(a.reason).toBe('not-yet-reported');
-  expect((a as { value?: number }).value).toBeUndefined();
-});
-it('a margin question always carries its formula inputs, never a bare percent', async () => {
-  const { parseEarningsRequest, answerEarnings } = await import('./earningsDesk');
-  const { readFileSync } = await import('node:fs');
-  const { join } = await import('node:path');
-  const MSFT = JSON.parse(readFileSync(join(__dirname, '../benchmark/fixtures/MSFT.json'), 'utf8'));
-  const a = answerEarnings(MSFT, parseEarningsRequest('What was Microsoft operating margin in fiscal 2026?')!);
-  expect(a.margin?.numerator.value).toBe(155237000000);
-  expect(a.margin?.denominator.value).toBe(331839000000);
-  expect(a.margin?.marginPct).toBeCloseTo(46.8, 1);
-});
