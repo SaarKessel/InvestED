@@ -12,6 +12,7 @@
 // ---------------------------------------------------------------------------
 
 import { createTtlCache } from "../market/cache.js";
+import { API_RESULT_TTL_MS } from "./cacheTtl.js";
 import {
   cleanCik,
   fetchLatest13F,
@@ -33,14 +34,14 @@ interface Res {
 }
 
 const USER_AGENT = process.env.SEC_USER_AGENT || "InvestED educational app saar.kessel@gmail.com";
-const cache = createTtlCache<Latest13F>({ ttlMs: 6 * 60 * 60 * 1000 });
+const cache = createTtlCache<Latest13F>({ ttlMs: API_RESULT_TTL_MS.sec13f });
 
 const fetchSec: SecFetch = async (url) => {
   const response = await fetch(url, { headers: { "User-Agent": USER_AGENT, Accept: "application/json, text/xml, */*" } });
   return { ok: response.ok, status: response.status, text: () => response.text() };
 };
 
-const compareCache = createTtlCache<Comparison>({ ttlMs: 6 * 60 * 60 * 1000 });
+const compareCache = createTtlCache<Comparison>({ ttlMs: API_RESULT_TTL_MS.sec13f });
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function handler(req: Req, res: Res) {
