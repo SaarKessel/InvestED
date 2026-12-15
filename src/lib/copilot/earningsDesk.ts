@@ -76,6 +76,11 @@ const COMPARE_RE = /\b(?:versus|vs\.?|compared (?:to|with)|compare|growth|grew|g
 
 const FORWARD_OR_DIFFERENT = /\b(?:forecast|guidance|this quarter|current quarter|next (?:quarter|year|fiscal year)|estimates?|predict(?:ion)?|projected|non[- ]gaap|adjusted|exclud(?:e|ing|es)|constant.currency|basic eps|basic earnings per share|calendar year|calendar quarter|calendar q[1-4]|segment revenue|trailing twelve months|ttm)\b|תחזית|צפי|הרבעון הנוכחי|הרבעון הבא|השנה הבאה|מתואמ[םת]|ללא |לפני התאמות|שנה קלנדרית|רבעון קלנדרי|בסיסי למניה|למניה הבסיסי/iu;
 
+// Hebrew prepositions can replace the definite article (ברבעון / לשנה).
+// Read the full period expression so next-quarter questions never default to last year's filing.
+const FORWARD_HE_PERIOD = /(?<![א-ת])(?:[הבלמ]?רבעון\s+(?:הבא|הקרוב)|[הבלמ]?שנ(?:ה|ת\s+הכספים)\s+(?:הבאה|הקרובה))(?![א-ת])/u;
+const HEBREW_POINTS = /[\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]/gu;
+
 const LATEST_Q_RE = /\blatest (?:reported )?quarter\b|\blast quarter\b|\bmost recent quarter\b|\bthis quarter\b|הרבעון האחרון(?: שדווח)?|ברבעון האחרון/i;
 
 function parseQuarterRef(text: string): { fp: EarningsPeriod["fp"]; fy: number } | null {
@@ -130,7 +135,7 @@ export function parseEarningsRequest(text: string, contextSymbol: string | null 
   const numerousMetrics = METRIC_RES.filter(([, re]) => re.test(text)).length > 1;
   const alternativeComparison = compare && (mentionedYears.length > 2 || (mentionedYears.length === 2 && mentionedYears[1] !== mentionedYears[0] - 1) || /\b(?:prior|previous|last) quarter\b|quarter over quarter|רבעון קודם|הרבעון הקודם/i.test(text));
   const ambiguousExplicitQuarter = !!qRef && !!resolved && resolved.fiscalYearEndMonth !== 12 && !/\bfiscal\b|\bfy\b|שנת הכספים/i.test(text);
-  const scopeBlocked = FORWARD_OR_DIFFERENT.test(text) || numerousMetrics || alternativeComparison || ambiguousExplicitQuarter || EARNINGS_COMPANIES.filter((c) => c.re.test(text)).length > 1 ||
+  const scopeBlocked = FORWARD_OR_DIFFERENT.test(text) || FORWARD_HE_PERIOD.test(text.replace(HEBREW_POINTS, "")) || numerousMetrics || alternativeComparison || ambiguousExplicitQuarter || EARNINGS_COMPANIES.filter((c) => c.re.test(text)).length > 1 ||
     (!compare && mentionedYears.length > 1) || /\b20\d{2}-\d{2}-\d{2}\b/.test(text);
   return { company: resolved, outsideCompany, metric, period, compare, ...(scopeBlocked ? { scopeBlocked } : {}) };
 }

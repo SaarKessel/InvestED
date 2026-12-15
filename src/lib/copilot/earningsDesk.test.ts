@@ -157,3 +157,32 @@ describe('live-found input routing regressions', () => {
     expect(parseEarningsRequest('מה היו ההכנסות של אפל בשנת הכספים 2026?')).toMatchObject({metric:'revenue'});
   });
 });
+
+describe("future period refusals on reported-earnings questions", () => {
+  it.each([
+    "מה היו ההכנסות של אפל ברבעון הבא?",
+    "מה היו ההכנסות של אפל ברבעון הקרוב?",
+    "מה הרווח הנקי של אפל לשנה הבאה?",
+    "מה היו ההכנסות של אפל ברבעון הַבָּא?",
+    "What was Apple revenue for the next quarter?",
+    "What will Apple net income be in the next fiscal year?",
+  ])("refuses without substituting a historical number: %s", (q) => {
+    const req = parseEarningsRequest(q)!;
+    expect(req.company?.ticker).toBe("AAPL");
+    const answer = answerEarnings(AAPL, req);
+    expect(answer).toMatchObject({ status: "refused", reason: "unsupported-scope" });
+    expect(answer.value ?? answer.margin ?? answer.citation).toBeUndefined();
+  });
+
+  it.each([
+    ["מה היו ההכנסות של אפל בשנת הכספים 2026?", "fy"],
+    ["What was Apple revenue in fiscal 2026?", "fy"],
+    ["מה היו ההכנסות של אפל ברבעון האחרון?", "latest-q"],
+    ["What was Apple revenue last quarter?", "latest-q"],
+  ])("keeps the historical scope for %s", (q, period) => {
+    const req = parseEarningsRequest(q)!;
+    expect(req.scopeBlocked).toBeUndefined();
+    expect(req.period.kind).toBe(period);
+    if (period === "fy") expect(answerEarnings(AAPL, req)).toMatchObject({ status: "ok", value: 478834000000, citation: { form: "10-K" } });
+  });
+});
