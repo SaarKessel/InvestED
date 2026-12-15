@@ -21,6 +21,11 @@ const T: Record<string, Dict> = {
   checked: { en: "Checked", he: "נבדק" },
   calculated: { en: "Calculated", he: "מחושב" },
   noFigure: { en: "No verified figure", he: "אין נתון מאומת" },
+  "ytd-only": { en: "Only a year-to-date figure in the covered SEC data, not a standalone quarter", he: "בנתוני ה־SEC שבכיסוי יש רק נתון מצטבר מתחילת השנה, לא נתון לרבעון בנפרד" },
+  "annual-covers-quarter": { en: "No standalone quarter in the covered SEC data; the latest filing is the annual report", he: "אין נתון נפרד לרבעון בנתוני ה־SEC שבכיסוי; הדוח העדכני הוא הדוח השנתי" },
+  "metric-absent": { en: "This metric is not reported for this company in the covered SEC data", he: "המדד הזה לא מדווח עבור החברה בנתוני ה־SEC שבכיסוי" },
+  "unavailable": { en: "SEC data temporarily unavailable; try again later", he: "נתוני ה־SEC לא זמינים זמנית; נסו שוב מאוחר יותר" },
+  "margin-not-computed": { en: "Not computed: an input above has no verified figure", he: "לא חושב: לאחד המרכיבים אין נתון מאומת" },
   filing: { en: "SEC filing", he: "לדוח ב־SEC" },
   save: { en: "Save comparison", he: "שמירת ההשוואה" },
   saved: { en: "Saved, link copied", he: "נשמר, הקישור הועתק" },
@@ -34,9 +39,23 @@ const T: Record<string, Dict> = {
   close: { en: "Close snapshot", he: "סגירת תמונת המצב" },
   loadFailed: { en: "Could not load current SEC data right now. The saved snapshot is unchanged.", he: "לא הצלחתי לטעון עכשיו את נתוני ה־SEC העדכניים. תמונת המצב לא השתנתה." },
 };
+/** Compact cell labels for each known refusal reason; the full sentence stays
+ * available in the expandable detail. Unknown or legacy reasons get noFigure. */
+const REASON_SHORT: Record<string, { en: string; he: string }> = {
+  "ytd-only": { en: "Year-to-date only", he: "נתון מצטבר בלבד" },
+  "annual-covers-quarter": { en: "No standalone quarter", he: "אין רבעון נפרד" },
+  "metric-absent": { en: "Not in covered data", he: "לא בנתוני הכיסוי" },
+  "unavailable": { en: "Temporarily unavailable", he: "לא זמין זמנית" },
+  "margin-not-computed": { en: "Not computed", he: "לא חושב" },
+};
 
-function cellText(cell: CompareCell, he: boolean, locale: string): { main: string; sub: string; accn?: string; url?: string; computed?: boolean } {
-  if (cell.status !== "ok") return { main: "—", sub: T.noFigure[he ? "he" : "en"] };
+function cellText(cell: CompareCell, he: boolean, locale: string): { main: string; sub: string; detail?: string; accn?: string; url?: string; computed?: boolean } {
+  if (cell.status !== "ok") {
+    const lang = he ? "he" : "en";
+    const keyed = (T as Record<string, { en: string; he: string }>)[cell.reason];
+    const short = REASON_SHORT[cell.reason];
+    return { main: "—", sub: short ? short[lang] : T.noFigure[lang], detail: keyed && short ? keyed[lang] : undefined };
+  }
   const period = he ? `הסתיימה ב־${cell.period.end}` : `ended ${cell.period.end}`;
   if ("marginPct" in cell) return { main: `${cell.marginPct.toLocaleString(locale)}%`, sub: period, accn: cell.citation.accn, url: cell.citation.url, computed: true };
   return { main: formatEarningsValue(cell.value, cell.unit, he), sub: period, accn: cell.citation.accn, url: cell.citation.url };
@@ -107,7 +126,14 @@ export function ChatSecComparisonCard({ data, diff, readOnly = false }: { data: 
                     <td key={t} className={`py-1 text-end align-top ${changed ? "rounded bg-amber-500/15 ring-1 ring-amber-500/50" : ""}`} data-changed={changed || undefined}>
                       <span className="font-mono" dir="ltr">{v.main}</span>
                       {v.computed && <span className="ms-1 rounded bg-muted px-1 text-[10px]">{T.calculated[lang]}</span>}
-                      <span className="block text-[10px] text-muted-foreground" dir="ltr">{v.sub}</span>
+                      {v.detail ? (
+                        <details className="text-[10px] text-muted-foreground" dir="auto">
+                          <summary className="cursor-pointer whitespace-nowrap underline decoration-dotted underline-offset-2">{v.sub}</summary>
+                          <span className="mt-0.5 block min-w-48 max-w-64">{v.detail}</span>
+                        </details>
+                      ) : (
+                        <span className="block text-[10px] text-muted-foreground" dir="auto">{v.sub}</span>
+                      )}
                       {v.url && <a href={v.url} target="_blank" rel="noreferrer" className="text-[10px] text-primary underline">{T.filing[lang]}</a>}
                     </td>
                   );

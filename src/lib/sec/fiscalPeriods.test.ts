@@ -32,7 +32,8 @@ describe("shared SEC fiscal-period parity", () => {
     expect(latestReportedQuarter(facts)).toMatchObject({ end: "2026-09-26", fp: "Q4" });
     expect(answerEarnings(facts, req)).toMatchObject({ status: "refused" });
     const p = buildComparison({ AAPL: facts }, { companies: [req.company!], span: "q", explicitSpan: true }, "2026-12-15");
-    expect(p.cells.revenue.AAPL).toEqual({ status: "refused", reason: "not-reported" });
+    expect(p.cells.revenue.AAPL).toMatchObject({ status: "refused" }); // original frozen regression: still refuses
+    expect(p.cells.revenue.AAPL).toEqual({ status: "refused", reason: "annual-covers-quarter" }); // additive: grounded reason detail
   });
 
   it("retains the same fiscal-quarter comparison and cited prior despite date drift", () => {
