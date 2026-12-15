@@ -15,6 +15,7 @@ import { parseHistoricalClose, type CloseRequest } from "./historicalClose";
 import { parseCompanyAsk } from "./companyDesk";
 import { parseDividendRequest, type DividendRequest } from "./dividendDesk";
 import { parseFilingsRequest, type FilingsRequest } from "./filingsDesk";
+import { parseEarningsRequest, type EarningsRequest } from "./earningsDesk";
 import { planLedgerRequest } from "@/lib/predictions/ledgerDesk";
 import type { LedgerRequest } from "@/lib/predictions/ledger";
 import { parseFxRequest, type FxRequest } from "./fxDesk";
@@ -25,10 +26,10 @@ import { TRUST_LABEL } from "@/lib/intelligence/provenance";
 import type { TrustClass } from "@/lib/intelligence/verificationEngine";
 import type { ToolId } from "@/lib/intelligence/tools";
 
-export type Route = "tool" | "career" | "learnpath" | "site" | "calc" | "math" | "fx" | "wb" | "macro" | "filings" | "etf" | "dividends" | "scenario" | "marketsim" | "ledger" | "oos" | "copyfund" | "desk" | "historicalclose" | "quote" | "companynews" | "copilot";
+export type Route = "tool" | "career" | "learnpath" | "site" | "calc" | "math" | "fx" | "wb" | "macro" | "filings" | "earnings" | "etf" | "dividends" | "scenario" | "marketsim" | "ledger" | "oos" | "copyfund" | "desk" | "historicalclose" | "quote" | "companynews" | "copilot";
 export interface Bi { en: string; he: string }
 export interface TraceStep { text: Bi; trust?: TrustClass }
-export interface Plan { /** registry tool ids this route runs, in order */ tools: ToolId[]; route: Route; toolPath?: string; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxRequest; wb?: WbRequest; macro?: MacroRequest; filings?: FilingsRequest; etf?: EtfRequest; dividends?: DividendRequest; historicalclose?: CloseRequest; quote?: { symbol: string }; companynews?: { symbol: string }; ledger?: LedgerRequest; oos?: OosRequest; copyfund?: CopyFundRequest; scenario?: ScenarioPart[]; marketsim?: MarketEventInput; desk?: DataDeskKind; trace: TraceStep[] }
+export interface Plan { /** registry tool ids this route runs, in order */ tools: ToolId[]; route: Route; toolPath?: string; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxRequest; wb?: WbRequest; macro?: MacroRequest; filings?: FilingsRequest; earnings?: EarningsRequest; etf?: EtfRequest; dividends?: DividendRequest; historicalclose?: CloseRequest; quote?: { symbol: string }; companynews?: { symbol: string }; ledger?: LedgerRequest; oos?: OosRequest; copyfund?: CopyFundRequest; scenario?: ScenarioPart[]; marketsim?: MarketEventInput; desk?: DataDeskKind; trace: TraceStep[] }
 const b = (en: string, he: string): Bi => ({ en, he });
 
 export function planQuestion(text: string, contextSymbol: string | null = null): Plan {
@@ -63,6 +64,11 @@ export function planQuestion(text: string, contextSymbol: string | null = null):
   if (filings) return { tools: ["filings"], route: "filings", filings, trace: [
     { text: b("Recognized a question about an institutional manager's holdings.", "זיהיתי שאלה על החזקות של מנהל מוסדי.") },
     { text: b("Loaded the manager's latest Form 13F from SEC EDGAR and showed the top holdings exactly as reported, with the report date. 13F is delayed and long-only.", "טענתי את טופס 13F האחרון של המנהל מ-SEC EDGAR והצגתי את ההחזקות הגדולות בדיוק כפי שדווחו, עם תאריך הדוח. 13F מתפרסם באיחור וכולל רק פוזיציות לונג."), trust: "DATA" },
+    { text: b("No model chose or changed any number.", "אף מודל לא בחר או שינה מספר.") }] };
+  const earnings = parseEarningsRequest(text, contextSymbol);
+  if (earnings) return { tools: ["earnings"], route: "earnings", earnings, trace: [
+    { text: b("Recognized a question about a company's reported financials.", "זיהיתי שאלה על נתונים שדיווחה חברה.") },
+    { text: b("Loaded the company's official filings data from SEC EDGAR and answered only with figures that appear there, each with its fiscal period, form and filing date. A computed figure, like a margin or a year-over-year change, shows its formula. When the requested figure is not in the filings, I say so instead of substituting another.", "טענתי את נתוני הדוחות הרשמיים של החברה מ-SEC EDGAR ועניתי רק במספרים המופיעים שם, כל אחד עם התקופה, הטופס ותאריך ההגשה שלו. מספר מחושב, כמו שוליים או שינוי מול שנה קודמת, מוצג עם הנוסחה. כשהנתון המבוקש לא מופיע בדוחות, אני אומרת זאת במקום להחליפו באחר."), trust: "DATA" },
     { text: b("No model chose or changed any number.", "אף מודל לא בחר או שינה מספר.") }] };
   const dividends = parseDividendRequest(text, contextSymbol);
   if (dividends) return { tools: ["dividends"], route: "dividends", dividends, trace: [

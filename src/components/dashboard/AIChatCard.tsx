@@ -88,6 +88,7 @@ import type { OosDeskResult } from "@/lib/copilot/oosDesk";
 import type { CopyFundResult } from "@/lib/copilot/copyFundDesk";
 import { type DividendResult } from "@/lib/copilot/dividendDesk";
 import { type FilingsResult } from "@/lib/copilot/filingsDesk";
+import { type EarningsAnswer } from "@/lib/copilot/earningsDesk";
 import { type FxResult } from "@/lib/copilot/fxDesk";
 import { type MathDeskResult } from "@/lib/copilot/mathDesk";
 import { ChatLearnPath } from "./ChatLearnPath";
@@ -107,7 +108,7 @@ import { Loader } from "@/components/ui/easyui/Loader";
 
 /** Minimum BM25 score for a retrieved passage to be shown; weaker matches are noise. */
 const MIN_RETRIEVE_SCORE = 3;
-interface Message { ledger?: LedgerResult | null; dividends?: DividendResult | null; copyfund?: CopyFundResult | null; oos?: OosDeskResult | null; retrieved?: Passage[]; prov?: Provenance; agent?: { id: string | null; switchTo?: string }; deep?: { steps: number; reworded: boolean }; trace?: TraceStep[]; role: "user" | "copilot"; fileNote?: string; fromFile?: boolean; text: string; response?: CopilotResponse; careerLaunch?: boolean; siteCaps?: SiteCapability[]; desk?: DataDeskResult; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxResult | null; fxFailed?: boolean; symbol?: SymbolInfo; wb?: WbResult | null; filings?: FilingsResult | null; etf?: EtfResult | null; macro?: MacroResult | null; scenario?: ScenarioPart[]; marketsim?: MarketEventResult; historicalclose?: HistoricalClose | null; quote?: QuoteResult | null; companynews?: CompanyNewsResult | null; learnPath?: boolean; question?: string; knowledge?: KnowledgeItem[]; }
+interface Message { ledger?: LedgerResult | null; dividends?: DividendResult | null; copyfund?: CopyFundResult | null; oos?: OosDeskResult | null; retrieved?: Passage[]; prov?: Provenance; agent?: { id: string | null; switchTo?: string }; deep?: { steps: number; reworded: boolean }; trace?: TraceStep[]; role: "user" | "copilot"; fileNote?: string; fromFile?: boolean; text: string; response?: CopilotResponse; careerLaunch?: boolean; siteCaps?: SiteCapability[]; desk?: DataDeskResult; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxResult | null; fxFailed?: boolean; symbol?: SymbolInfo; wb?: WbResult | null; filings?: FilingsResult | null; earnings?: EarningsAnswer | null; etf?: EtfResult | null; macro?: MacroResult | null; scenario?: ScenarioPart[]; marketsim?: MarketEventResult; historicalclose?: HistoricalClose | null; quote?: QuoteResult | null; companynews?: CompanyNewsResult | null; learnPath?: boolean; question?: string; knowledge?: KnowledgeItem[]; }
 
 export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { workstation?: boolean; onHomeEngage?: () => void; homeTint?: string } = {}) {
   const { t, language, setLanguage } = useLanguage();
@@ -648,6 +649,14 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
       const filings = flOut.ok ? flOut.result.value : null;
       const he = /[א-ת]/.test(text);
       push( { role: "copilot", trace: flOut.ok ? [...trace, { text: dataCheckLine(flOut.result), trust: "ANALYSIS" as const }] : trace, text: filings ? (he ? "הנה ההחזקות כפי שדווחו ל-SEC:" : "Here are the holdings as reported to the SEC:") : (he ? "לא הצלחתי לטעון עכשיו את הדוח מ-SEC, ולכן לא מציגה כלום. נסו שוב בעוד רגע." : "I could not load that filing from the SEC right now, so I am not showing anything. Try again in a moment."), filings, prov: flOut.ok ? flOut.result.provenance : undefined });
+      return;
+    }
+    if (plan.earnings) {
+      const eOut = await runTool<EarningsAnswer>(plan.tools[0], plan.earnings, { agentId: pickedAgent });
+      const earnings = eOut.ok ? eOut.result.value : null;
+      const he = /[א-ת]/.test(text);
+      if (earnings?.company.ticker) lastCompany.current = { symbol: earnings.company.ticker, name: earnings.company.name.en };
+      push( { role: "copilot", trace: eOut.ok ? [...trace, { text: dataCheckLine(eOut.result), trust: "ANALYSIS" as const }] : trace, text: earnings ? (earnings.status === "ok" ? (he ? "הנה הנתון כפי שדווח ל-SEC:" : "Here is the figure as reported to the SEC:") : (he ? "בדקתי בדוחות הרשמיים, והנה בדיוק מה כן ומה לא נמצא שם:" : "I checked the official filings. Here is exactly what is and is not there:")) : (he ? "לא הצלחתי לטעון עכשיו את נתוני הדוחות מ-SEC, ולכן לא מציגה כלום. נסו שוב בעוד רגע." : "I could not load the SEC filing data right now, so I am not showing anything. Try again in a moment."), earnings, prov: eOut.ok ? eOut.result.provenance : undefined });
       return;
     }
     if (plan.oos) {
