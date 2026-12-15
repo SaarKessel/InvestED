@@ -10,7 +10,7 @@ import { FILING_CALCULATIONS } from "../calc/registry.js";
 import { EARNINGS_COMPANIES } from "./earningsCompanies.js";
 import type { CompanyEntry, CompanyFacts, EarningsMetricKey, FactRow } from "./companyFacts.js";
 import { edgarFilingUrl } from "./companyFacts.js";
-import { periodRowsOf, latestReportedQuarterOf } from "../copilot/earningsDesk.js";
+import { periodRows, latestReportedQuarter } from "./fiscalPeriods.js";
 import type { CompanyFacts as Facts } from "./companyFacts.js";
 
 export const COMPARE_METRICS: readonly EarningsMetricKey[] = ["revenue", "operatingIncome", "netIncome", "epsDiluted", "operatingCashFlow"];
@@ -92,10 +92,10 @@ function citationOf(company: CompanyEntry, row: FactRow): CompareCitation {
 }
 
 function latestCell(company: CompanyEntry, facts: CompanyFacts, metric: EarningsMetricKey, span: CompareSpan): CompareCell {
-  const rows = periodRowsOf(facts.metrics[metric], span, facts.fiscalYearEndMonth);
+  const rows = periodRows(facts.metrics[metric], span, facts.fiscalYearEndMonth);
   const row = rows.at(-1);
   if (!row) return { status: "refused", reason: "not-reported" };
-  if (span === "q" && (latestReportedQuarterOf(facts)?.end ?? "") > row.end) return { status: "refused", reason: "not-reported" };
+  if (span === "q" && (latestReportedQuarter(facts)?.end ?? "") > row.end) return { status: "refused", reason: "not-reported" };
   if (row.fy == null || row.fp == null) return { status: "refused", reason: "not-reported" };
   return { status: "ok", value: row.val, unit: UNIT[metric], period: { span, fy: row.fy, fp: row.fp, end: row.end }, citation: citationOf(company, row) };
 }
