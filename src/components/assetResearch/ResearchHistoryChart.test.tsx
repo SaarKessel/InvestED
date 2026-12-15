@@ -51,6 +51,17 @@ describe("research chart observation ranges", () => {
     render(history.map(row=>({...row, close:100})));
     expect(plot.getAttribute('data-trend')).toBe('flat');
   });
+  it("recalculates the worst historical close decline and dates when the range changes", () => {
+    const closes = history.map((row, i) => ({ ...row, close: i === 4 ? 200 : i === 5 ? 100 : i === 73 ? 125 : 150 }));
+    render(closes);
+    const drawdown = () => container.querySelector('[data-testid="research-close-drawdown"]')!;
+    expect(drawdown().textContent).toContain("50.00%");
+    expect([...drawdown().querySelectorAll('time')].map(item => item.dateTime)).toEqual([history[4].date, history[5].date]);
+    act(() => [...container.querySelectorAll('button')].find(b => b.textContent?.includes('22'))!.click());
+    expect(drawdown().textContent).toContain("16.67%");
+    expect([...drawdown().querySelectorAll('time')].map(item => item.dateTime)).toEqual([history[68].date, history[73].date]);
+    expect(drawdown().textContent).toContain("איך מחשבים?");
+  });
   it("marks absent history unavailable rather than drawing an invented curve", () => {
     render([]);
     expect(container.textContent).toContain("הנתונים אינם זמינים");

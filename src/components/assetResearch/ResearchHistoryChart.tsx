@@ -3,6 +3,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import type { MarketAsset } from "@/types";
 import { useLanguage } from "@/context/languageContext";
 
+import { RISK_CALCULATIONS } from "@/lib/calc/registry";
 import { summarizeCloses, validCloses } from "@/lib/research/stockPresentation";
 
 type WindowSize = 22 | 66 | "all";
@@ -17,6 +18,8 @@ export function ResearchHistoryChart({ history, currency }: { history: NonNullab
   const verified = useMemo(() => validCloses(history), [history]);
   const points = windowSize === "all" ? verified : verified.slice(-windowSize);
   const move = summarizeCloses(points);
+  const drawdown = RISK_CALCULATIONS.closeRangeDrawdownPct.calculate(points.map(point => point.close));
+  const drawdownLabel = !drawdown || drawdown.pct === 0 ? "0.00%" : drawdown.pct < 0.01 ? "<0.01%" : `${drawdown.pct.toFixed(2)}%`;
   const direction = move?.direction ?? 'flat';
   const he = language === 'he';
   const movement = direction === 'up' ? (he ? 'עלייה בטווח' : 'Up over range') : direction === 'down' ? (he ? 'ירידה בטווח' : 'Down over range') : (he ? 'ללא שינוי בטווח' : 'Unchanged over range');
@@ -56,6 +59,21 @@ export function ResearchHistoryChart({ history, currency }: { history: NonNullab
         </AreaChart>
       </ResponsiveContainer>
     </div>
+    {drawdown && <section className="mt-3 rounded-xl border border-border bg-muted/20 p-3 text-start" aria-labelledby={`${id}-drawdown`} data-testid="research-close-drawdown">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h4 id={`${id}-drawdown`} className="text-sm font-bold">{t("research_drawdown_title")}</h4>
+        <bdi dir="ltr" className="text-base font-extrabold tabular-nums">{drawdownLabel}</bdi>
+      </div>
+      {drawdown.peakIndex === null || drawdown.troughIndex === null ? <p className="mt-1 text-xs text-muted-foreground">{t("research_drawdown_none")}</p> :
+        <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>{t("research_drawdown_peak")} <time dateTime={points[drawdown.peakIndex].date}><bdi dir="ltr">{points[drawdown.peakIndex].date}</bdi></time></span>
+          <span>{t("research_drawdown_trough")} <time dateTime={points[drawdown.troughIndex].date}><bdi dir="ltr">{points[drawdown.troughIndex].date}</bdi></time></span>
+        </p>}
+      <details className="mt-2 text-xs leading-5 text-muted-foreground">
+        <summary className="w-fit cursor-pointer font-semibold text-foreground">{t("research_drawdown_how")}</summary>
+        <p>{t("research_drawdown_formula")}</p>
+      </details>
+    </section>}
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
       {move && <p>{he ? 'טווח מחירי הסגירה' : 'Closing-price range'}: <bdi>{money(move.low)} – {money(move.high)}</bdi></p>}
       <button type="button" aria-expanded={showDataTable} aria-controls="research-history-data-table" onClick={() => setShowDataTable(current => !current)} className="min-h-9 rounded-lg border border-border px-3 font-semibold text-foreground hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{showDataTable ? (he ? "הסתר נתונים" : "Hide data") : (he ? "הצג נתונים בטבלה" : "View data as table")}</button>

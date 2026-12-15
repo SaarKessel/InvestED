@@ -41,7 +41,7 @@ export const FILING_CALCULATIONS = {
 // design (population vs sample dispersion, unannualized vs annualized, whole
 // series vs rolling window), so both keep their own definition here instead
 // of collapsing into one formula. No caller output changes.
-export type RiskCalculationId = "historyVolatilityPct" | "rollingAnnualizedVolatilityPct";
+export type RiskCalculationId = "historyVolatilityPct" | "rollingAnnualizedVolatilityPct" | "closeRangeDrawdownPct";
 
 function guardedSimpleReturns(values: readonly number[]): number[] {
   return values.slice(1).map((value, index) => {
@@ -78,6 +78,34 @@ type RollingVolatilityDefinition = {
   calculate: (windowReturns: readonly number[], periodsPerYear: number) => number;
 };
 
+type RangeDrawdown = { pct: 0; peakIndex: null; troughIndex: null }
+  | { pct: number; peakIndex: number; troughIndex: number };
+
+type RangeDrawdownDefinition = {
+  input: "chronological-positive-closes";
+  outputUnit: "%";
+  calculate: (closes: readonly number[]) => RangeDrawdown | null;
+};
+
+function rangeDrawdown(closes: readonly number[]): RangeDrawdown | null {
+  if (closes.length < 2) return null;
+  let peak = closes[0], peakIndex = 0;
+  if (!Number.isFinite(peak) || peak <= 0) return null;
+  let result: RangeDrawdown = { pct: 0, peakIndex: null, troughIndex: null };
+  for (let i = 1; i < closes.length; i++) {
+    const close = closes[i];
+    if (!Number.isFinite(close) || close <= 0) return null;
+    if (close > peak) {
+      peak = close;
+      peakIndex = i;
+    } else {
+      const pct = (peak - close) / peak * 100;
+      if (pct > result.pct) result = { pct, peakIndex, troughIndex: i };
+    }
+  }
+  return result;
+}
+
 export const RISK_CALCULATIONS = {
   historyVolatilityPct: {
     input: "close-series",
@@ -103,4 +131,9 @@ export const RISK_CALCULATIONS = {
     calculate: (windowReturns: readonly number[], periodsPerYear: number): number =>
       Number((stdev(windowReturns, "sample") * Math.sqrt(periodsPerYear) * 100).toFixed(2)),
   },
-} as const satisfies Record<RiskCalculationId, HistoryVolatilityDefinition | RollingVolatilityDefinition>;
+  closeRangeDrawdownPct: {
+    input: "chronological-positive-closes",
+    outputUnit: "%",
+    calculate: rangeDrawdown,
+  },
+} as const satisfies Record<RiskCalculationId, HistoryVolatilityDefinition | RollingVolatilityDefinition | RangeDrawdownDefinition>;
