@@ -10,6 +10,10 @@ const REFUSAL_TEXT: Record<string, { en: string; he: string }> = {
     en: "That metric is not in this desk yet (revenue, operating income, net income, diluted EPS and operating cash flow, plus computed margins). I am not substituting a different metric.",
     he: "המדד הזה עוד לא בשולחן הזה (הכנסות, רווח תפעולי, רווח נקי, רווח מדולל למניה ותזרים תפעולי, ועוד שוליים מחושבים). אני לא מחליפה אותו במדד אחר.",
   },
+  "unsupported-scope": {
+    en: "This view covers reported GAAP figures for one company. Ask for a specific fiscal year or quarter and one metric, or compare it with the same period one year earlier.",
+    he: "כאן אפשר לבדוק נתונים שדווחו לפי כללי החשבונאות האמריקאיים לחברה אחת. אפשר לבחור מדד אחד ושנת כספים או רבעון, או להשוות לתקופה המקבילה בשנה הקודמת.",
+  },
   "not-reported": {
     en: "The company does not report this figure for the requested period in its SEC filings, so there is nothing verified to show.",
     he: "החברה לא מדווחת את הנתון הזה לתקופה המבוקשת בדוחותיה ל-SEC, ולכן אין נתון מאומת להציג.",
@@ -49,7 +53,7 @@ export function ChatEarningsCard({ data }: { data: EarningsAnswer }) {
       <p className="font-semibold">{data.company.name[lang]} · {metricLabel}</p>
       {data.margin ? (
         <>
-          <p className="mt-1 text-base font-semibold" dir="ltr">{data.margin.marginPct}%</p>
+          <p className="mt-1 text-base font-semibold">{data.margin.marginPct}%</p>
           <p className="mt-1 text-muted-foreground">{data.period ? formatEarningsPeriod(data.period, he) : ""}</p>
           <p className="mt-1 text-muted-foreground" dir="ltr">
             {formatEarningsValue(data.margin.numerator.value, "USD", false)} ÷ {formatEarningsValue(data.margin.denominator.value, "USD", false)}
@@ -62,16 +66,18 @@ export function ChatEarningsCard({ data }: { data: EarningsAnswer }) {
         </>
       ) : (
         <>
-          <p className="mt-1 text-base font-semibold" dir="ltr">{data.value !== undefined ? formatEarningsValue(data.value, data.unit ?? "USD", he) : ""}</p>
+          <p className="mt-1 text-base font-semibold"><bdi>{data.value !== undefined ? formatEarningsValue(data.value, data.unit ?? "USD", he) : ""}</bdi></p>
           <p className="mt-1 text-muted-foreground">{data.period ? formatEarningsPeriod(data.period, he) : ""}</p>
           {data.compare && (
             <p className="mt-1" dir="ltr">
               <span className="font-medium">{data.compare.changePct > 0 ? "+" : ""}{data.compare.changePct}%</span>{" "}
               <span className="text-muted-foreground">
-                {he ? "מול" : "vs"} {formatEarningsValue(data.compare.prior.value, data.unit ?? "USD", false)} ({data.compare.prior.end})
+                {he ? "מול" : "vs"} {formatEarningsValue(data.compare.prior.value, data.unit ?? "USD", he)} ({data.compare.prior.end})
               </span>
+              {data.compare.prior.citation && <> · <a href={data.compare.prior.citation.url} target="_blank" rel="noreferrer" className="underline">{he ? "דוח התקופה הקודמת" : "Prior-period filing"}</a></>}
             </p>
           )}
+          {data.compare && <p className="mt-1 text-muted-foreground">{he ? "שינוי באחוזים: ההפרש בין הנתונים חלקי הערך המוחלט של הנתון הקודם, כפול 100." : "Percent change: the difference divided by the absolute prior value, multiplied by 100."}</p>}
           {data.compare === null && data.period && (
             <p className="mt-1 text-muted-foreground">
               {he ? "כפי שדווח, בלי שינוי מחושב." : "As reported; no computed change."}

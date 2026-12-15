@@ -90,3 +90,24 @@ describe("loadEarnings", () => {
     expect(out?.answer.value).toBe(478834000000);
   });
 });
+
+it.each([
+  'What is the forecast for Apple revenue in fiscal 2026?',
+  'What was Apple adjusted net income in fiscal 2026?',
+  'What was Apple basic EPS in fiscal 2026?',
+  'What was Apple revenue in calendar Q3 2026?',
+  'Compare Apple revenue in fiscal 2026 versus 2024',
+  'Compare Apple and Microsoft revenue in fiscal 2026',
+])('refuses a different measure or unsupported comparison instead of returning a substitute: %s', (q) => {
+  const req = parseEarningsRequest(q)!;
+  const r = answerEarnings(AAPL, req);
+  expect(r).toMatchObject({ status: 'refused', reason: 'unsupported-scope' });
+  expect(r.value).toBeUndefined();
+});
+it('does not present an earlier standalone quarter as the latest reported quarter', () => {
+  const r = answerEarnings(AAPL, parseEarningsRequest('What was Apple operating cash flow in the latest reported quarter?')!);
+  expect(r).toMatchObject({status:'refused',reason:'ytd-only'});
+});
+it('fetches neither a previous conversation company nor a numeric substitute for an explicitly named unsupported company', () => {
+  expect(parseEarningsRequest('What was Shopify revenue in 2025?', 'AAPL')?.company).toBeNull();
+});

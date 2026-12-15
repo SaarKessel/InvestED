@@ -13,7 +13,7 @@
 
 import { createTtlCache } from "../market/cache.js";
 import { fetchCompanyFacts, SecUnavailableError, type CompanyFacts, type CompanyEntry, type SecFetch } from "../sec/companyFacts.js";
-import { EARNINGS_COMPANIES } from "../copilot/earningsDesk.js";
+import { EARNINGS_COMPANIES } from "../sec/earningsCompanies.js";
 
 interface Req { query?: Record<string, string | string[] | undefined> }
 interface Res { setHeader(name: string, value: string): void; status(code: number): { json(body: unknown): void } }

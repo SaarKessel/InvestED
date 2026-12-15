@@ -12,28 +12,9 @@
 // of substituting another figure.
 // ---------------------------------------------------------------------------
 
-import type { CompanyEntry, CompanyFacts, EarningsMetricKey, FactRow, MetricFacts } from "../sec/companyFacts";
-import { edgarFilingUrl } from "../sec/companyFacts";
-
-export interface EarningsCompany extends CompanyEntry {
-  name: { en: string; he: string };
-  re: RegExp;
-}
-
-
-/** First coverage: ten large US companies. A question naming any other company gets an explicit coverage answer. */
-export const EARNINGS_COMPANIES: EarningsCompany[] = [
-  { cik: "0000320193", ticker: "AAPL", entity: "Apple Inc.", fiscalYearEndMonth: 9, name: { en: "Apple", he: "אפל" }, re: /(?:\bapple\b|\baapl\b)|(?<![א-ת])אפל(?![א-ת])/i },
-  { cik: "0000789019", ticker: "MSFT", entity: "Microsoft Corp.", fiscalYearEndMonth: 6, name: { en: "Microsoft", he: "מיקרוסופט" }, re: /(?:\bmicrosoft\b|\bmsft\b)|(?<![א-ת])מיקרוסופט(?![א-ת])/i },
-  { cik: "0001045810", ticker: "NVDA", entity: "NVIDIA Corp.", fiscalYearEndMonth: 1, name: { en: "NVIDIA", he: "אנבידיה" }, re: /(?:\bnvidia\b|\bnvda\b)|(?<![א-ת])אנבידיה(?![א-ת])|(?<![א-ת])אנוידיה(?![א-ת])/i },
-  { cik: "0001652044", ticker: "GOOGL", entity: "Alphabet Inc.", fiscalYearEndMonth: 12, name: { en: "Alphabet (Google)", he: "אלפאבית (גוגל)" }, re: /(?:\balphabet\b|\bgoogle\b|\bgoogl?\b)|(?<![א-ת])(?:אלפאבית|גוגל)(?![א-ת])/i },
-  { cik: "0001018724", ticker: "AMZN", entity: "Amazon.com Inc.", fiscalYearEndMonth: 12, name: { en: "Amazon", he: "אמזון" }, re: /(?:\bamazon\b|\bamzn\b)|(?<![א-ת])אמזון(?![א-ת])/i },
-  { cik: "0001326801", ticker: "META", entity: "Meta Platforms Inc.", fiscalYearEndMonth: 12, name: { en: "Meta", he: "מטא" }, re: /(?:\bmeta\b|\bfacebook\b)|(?<![א-ת])(?:מטא|פייסבוק)(?![א-ת])/i },
-  { cik: "0001318605", ticker: "TSLA", entity: "Tesla Inc.", fiscalYearEndMonth: 12, name: { en: "Tesla", he: "טסלה" }, re: /(?:\btesla\b|\btsla\b)|(?<![א-ת])טסלה(?![א-ת])/i },
-  { cik: "0000019617", ticker: "JPM", entity: "JPMorgan Chase & Co.", fiscalYearEndMonth: 12, name: { en: "JPMorgan Chase", he: "ג'יי פי מורגן" }, re: /(?:\bjp\s?morgan\b|\bjpm\b)|(?<![א-ת])(?:ג'?יי פי מורגן|ג׳יי פי מורגן)(?![א-ת])/i },
-  { cik: "0000021344", ticker: "KO", entity: "Coca-Cola Co.", fiscalYearEndMonth: 12, name: { en: "Coca-Cola", he: "קוקה־קולה" }, re: /(?:\bcoca[\s-]?cola\b|\bko\b)|(?<![א-ת])קוקה[־-]?קולה(?![א-ת])/i },
-  { cik: "0001065280", ticker: "NFLX", entity: "Netflix Inc.", fiscalYearEndMonth: 12, name: { en: "Netflix", he: "נטפליקס" }, re: /(?:\bnetflix\b|\bnflx\b)|(?<![א-ת])נטפליקס(?![א-ת])/i },
-];
+import type { CompanyEntry, CompanyFacts, EarningsMetricKey, FactRow, MetricFacts } from "../sec/companyFacts.js";
+import { edgarFilingUrl } from "../sec/companyFacts.js";
+import { EARNINGS_COMPANIES, type EarningsCompany } from "../sec/earningsCompanies.js";
 
 export type EarningsMetric = EarningsMetricKey | "operatingMargin" | "netMargin" | "freeCashFlow" | "grossMargin";
 
@@ -50,9 +31,10 @@ export interface EarningsRequest {
   metric: EarningsMetric;
   period: EarningsPeriod;
   compare: boolean;
+  scopeBlocked?: boolean;
 }
 
-export type EarningsRefusalReason = "unsupported-company" | "unsupported-metric" | "not-reported" | "not-yet-reported" | "ytd-only";
+export type EarningsRefusalReason = "unsupported-company" | "unsupported-metric" | "not-reported" | "not-yet-reported" | "ytd-only" | "unsupported-scope";
 
 export interface EarningsCitation {
   form: string;
@@ -70,7 +52,7 @@ export interface EarningsAnswer {
   value?: number;
   unit?: string;
   citation?: EarningsCitation;
-  compare?: { prior: { end: string; value: number; accn: string }; changePct: number } | null;
+  compare?: { prior: { end: string; value: number; accn: string; citation?: EarningsCitation }; changePct: number } | null;
   margin?: { which: "op" | "net"; numerator: { metric: EarningsMetricKey; value: number; accn: string }; denominator: { metric: "revenue"; value: number; accn: string }; marginPct: number };
   /** Latest period that IS available, so a refusal can point at it. */
   latestAvailableEnd?: string;
@@ -89,6 +71,8 @@ const METRIC_RES: [EarningsMetric, RegExp][] = [
 ];
 
 const COMPARE_RE = /\b(?:versus|vs\.?|compared (?:to|with)|compare|growth|grew|grow|change[sd]?|increase[sd]?|decrease[sd]?|year over year|yoy|same quarter (?:a year|last year)|year earlier)\b|מול|לעומת|בהשוואה|השתנה|גדלו|גדלה|עלה|עלו|ירדו|ירדה|צמיחה|הרבעון המקביל/i;
+
+const FORWARD_OR_DIFFERENT = /\b(?:forecast|guidance|estimates?|predict(?:ion)?|projected|non[- ]gaap|adjusted|exclud(?:e|ing|es)|constant.currency|basic eps|basic earnings per share|calendar year|calendar quarter|calendar q[1-4]|segment revenue|trailing twelve months|ttm)\b|תחזית|צפי|מתואמ[םת]|ללא |לפני התאמות|שנה קלנדרית|רבעון קלנדרי|בסיסי למניה|למניה הבסיסי/iu;
 
 const LATEST_Q_RE = /\blatest (?:reported )?quarter\b|\blast quarter\b|\bmost recent quarter\b|\bthis quarter\b|הרבעון האחרון(?: שדווח)?|ברבעון האחרון/i;
 
@@ -128,7 +112,7 @@ export function parseEarningsRequest(text: string, contextSymbol: string | null 
   if (!metricHit) return null;
   const metric = metricHit[0];
   const { company, outsideCompany } = findCompany(text);
-  const resolved = company ?? (contextSymbol ? EARNINGS_COMPANIES.find((c) => c.ticker === contextSymbol) ?? null : null);
+  const resolved = company ?? (!outsideCompany && contextSymbol ? EARNINGS_COMPANIES.find((c) => c.ticker === contextSymbol) ?? null : null);
   if (!resolved && !outsideCompany) return null;
   const qRef = parseQuarterRef(text);
   const yRef = parseYearRef(text);
@@ -137,7 +121,13 @@ export function parseEarningsRequest(text: string, contextSymbol: string | null 
   else if (LATEST_Q_RE.test(text)) period = { kind: "latest-q" };
   else if (yRef) period = { kind: "fy", fy: yRef };
   else period = { kind: "latest-fy" };
-  return { company: resolved, outsideCompany, metric, period, compare: COMPARE_RE.test(text) };
+  const compare = COMPARE_RE.test(text);
+  const mentionedYears = [...new Set(Array.from(text.matchAll(/\b(20\d{2})\b/g), (m) => Number(m[1])))];
+  const numerousMetrics = METRIC_RES.filter(([, re]) => re.test(text)).length > 1;
+  const alternativeComparison = compare && (mentionedYears.length > 2 || (mentionedYears.length === 2 && mentionedYears[1] !== mentionedYears[0] - 1) || /\b(?:prior|previous|last) quarter\b|quarter over quarter|רבעון קודם|הרבעון הקודם/i.test(text));
+  const scopeBlocked = FORWARD_OR_DIFFERENT.test(text) || numerousMetrics || alternativeComparison || EARNINGS_COMPANIES.filter((c) => c.re.test(text)).length > 1 ||
+    (!compare && mentionedYears.length > 1) || /\b20\d{2}-\d{2}-\d{2}\b/.test(text);
+  return { company: resolved, outsideCompany, metric, period, compare, ...(scopeBlocked ? { scopeBlocked } : {}) };
 }
 
 function periodRows(facts: MetricFacts | undefined, span: "fy" | "q"): FactRow[] {
@@ -200,6 +190,9 @@ export function answerEarnings(facts: CompanyFacts, req: EarningsRequest): Earni
   if (req.company === null) {
     return { status: "refused", company, metric: req.metric, reason: "unsupported-company" };
   }
+  if (req.scopeBlocked || req.company.ticker !== facts.ticker || req.company.cik !== facts.cik) {
+    return { status: "refused", company, metric: req.metric, reason: "unsupported-scope" };
+  }
   if (req.metric === "freeCashFlow" || req.metric === "grossMargin") {
     return { status: "refused", company, metric: req.metric, reason: "unsupported-metric", latestAvailableEnd: latestEnd(facts) };
   }
@@ -218,7 +211,7 @@ export function answerEarnings(facts: CompanyFacts, req: EarningsRequest): Earni
       return { status: "refused", company, metric: req.metric, reason, latestAvailableEnd: latest?.end };
     }
     const rev = revRows.find((r) => r.start === num.start && r.end === num.end);
-    if (!rev) return { status: "refused", company, metric: req.metric, reason: "not-reported", latestAvailableEnd: latest?.end };
+    if (!rev || rev.val === 0 || rev.accn !== num.accn || facts.metrics[numKey]?.unit !== "USD" || facts.metrics.revenue?.unit !== "USD") return { status: "refused", company, metric: req.metric, reason: "not-reported", latestAvailableEnd: latest?.end };
     const marginPct = Math.round((num.val / rev.val) * 1000) / 10;
     return {
       status: "ok", company, metric: req.metric,
@@ -240,6 +233,14 @@ export function answerEarnings(facts: CompanyFacts, req: EarningsRequest): Earni
     return { status: "refused", company, metric: req.metric, reason: "not-reported", latestAvailableEnd: latestEnd(facts) };
   }
   const { row, latest } = resolvePeriod(rows, req.period);
+  if (row && req.period.kind === "latest-q") {
+    const anchor = [facts.metrics.netIncome, facts.metrics.operatingIncome, facts.metrics.epsDiluted, facts.metrics.revenue]
+      .flatMap((m) => periodRows(m, "q")).reduce<FactRow | null>((a, b) => !a || b.end > a.end ? b : a, null);
+    if (anchor && anchor.end > row.end) {
+      const ytd = factsForMetric?.rows.some((r) => r.span === "ytd" && r.end === anchor.end);
+      return { status: "refused", company, metric: req.metric, reason: ytd ? "ytd-only" : "not-reported" };
+    }
+  }
   if (!row) {
     if (span === "q" && coversQuarterYtdOnly(facts, key, req.period)) {
       return { status: "refused", company, metric: req.metric, reason: "ytd-only", latestAvailableEnd: latest?.end };
@@ -254,8 +255,9 @@ export function answerEarnings(facts: CompanyFacts, req: EarningsRequest): Earni
   };
   if (req.compare) {
     const prior = yearAgo(rows, row);
-    if (prior && prior.val !== 0) {
-      answer.compare = { prior: { end: prior.end, value: prior.val, accn: prior.accn }, changePct: Math.round(((row.val - prior.val) / Math.abs(prior.val)) * 1000) / 10 };
+    if (!prior || prior.val === 0) return { status: "refused", company, metric: req.metric, reason: "not-reported" };
+    if (prior.val !== 0) {
+      answer.compare = { prior: { end: prior.end, value: prior.val, accn: prior.accn, citation: citation(req.company, prior) }, changePct: Math.round(((row.val - prior.val) / Math.abs(prior.val)) * 1000) / 10 };
     }
   }
   return answer;
@@ -263,7 +265,7 @@ export function answerEarnings(facts: CompanyFacts, req: EarningsRequest): Earni
 
 /** True when the asked period sits after the latest available one (nothing filed yet). */
 function isFutureAsk(req: EarningsRequest, latest: FactRow): boolean {
-  if (req.period.kind === "fy") return (req.period.fy ?? 0) > (latest.fy ?? 0) || ((req.period.fy ?? 0) === (latest.fy ?? 0) && false);
+  if (req.period.kind === "fy") return (req.period.fy ?? 0) > (latest.fy ?? 0);
   if (req.period.kind === "q") {
     const order = (fy: number | null, fp: string | null) => (fy ?? 0) * 10 + (fp ? Number(fp.slice(1)) : 0);
     return order(req.period.fy ?? null, req.period.fp ?? null) > order(latest.fy, latest.fp);

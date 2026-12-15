@@ -64,12 +64,15 @@ function grade(item: BenchItem): string | null {
     if (answer.reason !== e.reason) return `expected refusal ${e.reason}, got ${answer.reason}`;
     return null;
   }
+  if (answer.company.ticker !== e.ticker) return "ticker mismatch";
+  if (e.metric && answer.metric !== e.metric) return "metric mismatch";
   if (answer.status !== "ok") return `expected an answer, got refusal (${answer.reason})`;
   if (!answer.period || answer.period.end !== e.period?.end) return `period end ${answer.period?.end} != ${e.period?.end}`;
   if (e.type !== "margin" && answer.citation?.accn !== e.accn) return `citation ${answer.citation?.accn} != ${e.accn}`;
   if (e.type === "margin") {
     if (!answer.margin) return "no margin in the answer";
     if (Math.abs(answer.margin.marginPct - (e.marginPct ?? NaN)) > 0.1) return `margin ${answer.margin.marginPct} != ${e.marginPct}`;
+    if (answer.margin.numerator.value !== e.numerator?.value || answer.margin.denominator.value !== e.denominator?.value) return "formula inputs mismatch";
     if (answer.margin.numerator.accn !== e.numerator?.accn) return "numerator accession mismatch";
     if (answer.margin.denominator.accn !== e.denominator?.accn) return "denominator accession mismatch";
     return null;
@@ -79,6 +82,7 @@ function grade(item: BenchItem): string | null {
   if (e.type === "compare") {
     if (!answer.compare) return "no comparison in the answer";
     if (answer.compare.prior.end !== e.prior?.end || answer.compare.prior.value !== e.prior?.value) return "prior period mismatch";
+    if (answer.compare.prior.accn !== e.prior?.accn || answer.compare.prior.citation?.accn !== e.prior?.accn) return "prior citation mismatch";
     if (Math.abs(answer.compare.changePct - (e.changePct ?? NaN)) > 0.1) return `changePct ${answer.compare.changePct} != ${e.changePct}`;
   }
   return null;
