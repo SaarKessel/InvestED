@@ -29,6 +29,10 @@
       "destination": "/api/system?fn=sec-13f"
     },
     {
+      "source": "/api/sec-facts",
+      "destination": "/api/system?fn=sec-facts"
+    },
+    {
       "source": "/api/sec-nport",
       "destination": "/api/system?fn=sec-nport"
     },
