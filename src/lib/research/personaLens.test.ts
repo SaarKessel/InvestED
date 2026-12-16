@@ -46,6 +46,19 @@ describe("persona lens", () => {
     expect(pick(lenses, "buffett", "roe").status).toBe("unavailable");
     expect(pick(lenses, "buffett", "margin").status).toBe("unavailable");
     expect(pick(lenses, "lynch", "lev").status).toBe("unavailable");
+    expect(pick(lenses, "buffett", "debt").status).toBe("unavailable");
+    expect(pick(lenses, "graham", "netnet").status).toBe("unavailable");
+    expect(derived.asOf).toBe("2025-12-31");
+    expect(derived.pb).toBe(1); // independent of income's reporting period
+  });
+  it("keeps net-net independent of unrelated ratios and does not combine earnings and book multiples across periods", () => {
+    const shifted = [{ fy: 2025, end: "2025-06-30", val: 2 }];
+    const { derived, lenses } = buildLenses({ ...base, currentLiabilities: shifted, epsDiluted: shifted }, 10);
+    expect(derived.currentRatio).toBeNull();
+    expect(derived.netNetPerShare).toBe(9);
+    expect(derived.pe).toBe(5);
+    expect(derived.pb).toBe(1);
+    expect(pick(lenses, "graham", "pepb").status).toBe("unavailable");
   });
   it("loss-making company fails the earnings tests and has no P/E", () => {
     const loss: PersonaFacts = { ...base, netIncome: yv([-5, -5, -5, -5, -5]), epsDiluted: yv([-1, -1, -1, -1, -1]) };
