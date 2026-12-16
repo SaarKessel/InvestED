@@ -33,7 +33,7 @@ describe("persona lens", () => {
     expect(pick(lenses, "graham", "netnet").status).toBe("unavailable");
     expect(pick(lenses, "lynch", "peg").status).toBe("unavailable");
     expect(pick(lenses, "buffett", "steady").status).toBe("unavailable");
-    expect(pick(lenses, "buffett", "debt").status).toBe("pass"); // no debt filed counts as zero years only when earnings are positive
+    expect(pick(lenses, "buffett", "debt").status).toBe("unavailable"); // no filed debt figure is unknown, never assumed to be zero
   });
   it("loss-making company fails the earnings tests and has no P/E", () => {
     const loss: PersonaFacts = { ...base, netIncome: yv([-5, -5, -5, -5, -5]), epsDiluted: yv([-1, -1, -1, -1, -1]) };

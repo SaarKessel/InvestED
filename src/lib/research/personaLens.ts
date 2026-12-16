@@ -56,7 +56,7 @@ export function buildLenses(f: PersonaFacts, price: number | null): { derived: L
   const ni = f.netIncome.slice(-5);
   const consistent: number | null = ni.length >= 5 ? (ni.every((x) => x.val > 0) ? 1 : 0) : null;
   const ltd = latest(f.longTermDebt), nic = latest(f.netIncome);
-  const debtYears = ltd && nic && nic.val > 0 ? ltd.val / nic.val : f.longTermDebt.length === 0 && nic && nic.val > 0 ? 0 : null;
+  const debtYears = ltd && nic && nic.val > 0 ? ltd.val / nic.val : null; // no filed debt is unknown, not zero
   const buffett = tally("buffett", [
     c("roe", b("Return on equity", "תשואה על ההון"), b("at least 15%", "לפחות 15%"), d.roe, (v) => v >= 15, 1, "%"),
     c("margin", b("Net margin", "שולי רווח נקי"), b("at least 10%", "לפחות 10%"), d.netMargin, (v) => v >= 10, 1, "%"),
