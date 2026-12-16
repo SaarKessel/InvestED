@@ -293,6 +293,11 @@ export async function loadEarnings(req: EarningsRequest, fetcher: typeof fetch =
     const name = { en: req.outsideCompany ?? "", he: req.outsideCompany ?? "" };
     return { facts: null, answer: { status: "refused", company: { ticker: "", name, entity: req.outsideCompany ?? "" }, metric: req.metric, reason: "unsupported-company" } };
   }
+  // A scope refusal is known before any filing lookup. A provider error cannot change it.
+  if (req.scopeBlocked) {
+    const { ticker, name, entity } = req.company;
+    return { facts: null, answer: { status: "refused", company: { ticker, name, entity }, metric: req.metric, reason: "unsupported-scope" } };
+  }
   try {
     const r = await fetcher(`/api/sec-facts?ticker=${encodeURIComponent(req.company.ticker)}`);
     if (!r.ok) return null;
