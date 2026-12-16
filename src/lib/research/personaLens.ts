@@ -23,17 +23,26 @@ export function annual(rows: YearValue[]): YearValue[] {
   return [...by.values()].sort((a, b) => a.fy - b.fy);
 }
 
+/** Latest values only when both come from the same fiscal period end; mismatched periods never join a ratio. */
+const samePeriod = (a: YearValue[], b: YearValue[]): [YearValue | null, YearValue | null] => {
+  const x = latest(a), y = latest(b);
+  return x && y && x.end === y.end ? [x, y] : [null, null];
+};
+
 export function derive(f: PersonaFacts, price: number | null): LensDerived {
-  const eq = latest(f.equity), ni = latest(f.netIncome), rev = latest(f.revenue), eps = latest(f.epsDiluted);
-  const liab = latest(f.liabilities), ca = latest(f.currentAssets), cl = latest(f.currentLiabilities);
+  const [eq, niForEq] = samePeriod(f.equity, f.netIncome);
+  const [ni, rev] = samePeriod(f.netIncome, f.revenue);
+  const [liab, eqForLiab] = samePeriod(f.liabilities, f.equity);
+  const [ca, cl] = samePeriod(f.currentAssets, f.currentLiabilities);
+  const eps = latest(f.epsDiluted);
   const okPrice = price !== null && price > 0;
-  const roe = eq && ni && eq.val > 0 ? (ni.val / eq.val) * 100 : null;
+  const roe = eq && niForEq && eq.val > 0 ? (niForEq.val / eq.val) * 100 : null;
   const netMargin = ni && rev && rev.val > 0 ? (ni.val / rev.val) * 100 : null;
   const pe = okPrice && eps && eps.val > 0 ? (price as number) / eps.val : null;
   const bvps = eq && f.sharesOutstanding && f.sharesOutstanding > 0 ? eq.val / f.sharesOutstanding : null;
   const pb = okPrice && bvps && bvps > 0 ? (price as number) / bvps : null;
   const currentRatio = ca && cl && cl.val > 0 ? ca.val / cl.val : null;
-  const liabToEquity = liab && eq && eq.val > 0 ? liab.val / eq.val : null;
+  const liabToEquity = liab && eqForLiab && eqForLiab.val > 0 ? liab.val / eqForLiab.val : null;
   const e = f.epsDiluted;
   let epsCagr3y: number | null = null;
   if (e.length >= 4) { const a = e[e.length - 4], b = e[e.length - 1]; epsCagr3y = a.val > 0 && b.val > 0 ? (Math.pow(b.val / a.val, 1 / 3) - 1) * 100 : null; }
@@ -55,7 +64,7 @@ export function buildLenses(f: PersonaFacts, price: number | null): { derived: L
   const d = derive(f, price);
   const ni = f.netIncome.slice(-5);
   const consistent: number | null = ni.length >= 5 ? (ni.every((x) => x.val > 0) ? 1 : 0) : null;
-  const ltd = latest(f.longTermDebt), nic = latest(f.netIncome);
+  const [ltd, nic] = samePeriod(f.longTermDebt, f.netIncome);
   const debtYears = ltd && nic && nic.val > 0 ? ltd.val / nic.val : null; // no filed debt is unknown, not zero
   const buffett = tally("buffett", [
     c("roe", b("Return on equity", "תשואה על ההון"), b("at least 15%", "לפחות 15%"), d.roe, (v) => v >= 15, 1, "%"),

@@ -35,6 +35,18 @@ describe("persona lens", () => {
     expect(pick(lenses, "buffett", "steady").status).toBe("unavailable");
     expect(pick(lenses, "buffett", "debt").status).toBe("unavailable"); // no filed debt figure is unknown, never assumed to be zero
   });
+  it("never joins figures from different fiscal periods into one ratio", () => {
+    const mismatched: PersonaFacts = { ...base,
+      netIncome: [...yv([100, 120, 140, 160], 2021), { fy: 2025, end: "2025-06-30", val: 200 }],
+      revenue: yv([1000, 1000, 1000, 1000, 1000]),
+      liabilities: [...yv([500, 500, 500, 500], 2021), { fy: 2025, end: "2025-03-31", val: 600 }],
+    };
+    const { derived, lenses } = buildLenses(mismatched, 10);
+    expect(derived.roe).toBeNull(); expect(derived.netMargin).toBeNull(); expect(derived.liabToEquity).toBeNull();
+    expect(pick(lenses, "buffett", "roe").status).toBe("unavailable");
+    expect(pick(lenses, "buffett", "margin").status).toBe("unavailable");
+    expect(pick(lenses, "lynch", "lev").status).toBe("unavailable");
+  });
   it("loss-making company fails the earnings tests and has no P/E", () => {
     const loss: PersonaFacts = { ...base, netIncome: yv([-5, -5, -5, -5, -5]), epsDiluted: yv([-1, -1, -1, -1, -1]) };
     const { derived, lenses } = buildLenses(loss, 10);
