@@ -23,22 +23,33 @@ export function annual(rows: YearValue[]): YearValue[] {
   return [...by.values()].sort((a, b) => a.fy - b.fy);
 }
 
+/** Latest values only when both come from the same fiscal period end; mismatched periods never join a ratio. */
+const samePeriod = (a: YearValue[], b: YearValue[]): [YearValue | null, YearValue | null] => {
+  const x = latest(a), y = latest(b);
+  return x && y && x.end === y.end ? [x, y] : [null, null];
+};
+
 export function derive(f: PersonaFacts, price: number | null): LensDerived {
-  const eq = latest(f.equity), ni = latest(f.netIncome), rev = latest(f.revenue), eps = latest(f.epsDiluted);
-  const liab = latest(f.liabilities), ca = latest(f.currentAssets), cl = latest(f.currentLiabilities);
+  const eq = latest(f.equity);
+  const [eqForRoe, niForEq] = samePeriod(f.equity, f.netIncome);
+  const [ni, rev] = samePeriod(f.netIncome, f.revenue);
+  const [liab, eqForLiab] = samePeriod(f.liabilities, f.equity);
+  const [ca, cl] = samePeriod(f.currentAssets, f.currentLiabilities);
+  const [netNetAssets, netNetLiab] = samePeriod(f.currentAssets, f.liabilities);
+  const eps = latest(f.epsDiluted);
   const okPrice = price !== null && price > 0;
-  const roe = eq && ni && eq.val > 0 ? (ni.val / eq.val) * 100 : null;
+  const roe = eqForRoe && niForEq && eqForRoe.val > 0 ? (niForEq.val / eqForRoe.val) * 100 : null;
   const netMargin = ni && rev && rev.val > 0 ? (ni.val / rev.val) * 100 : null;
   const pe = okPrice && eps && eps.val > 0 ? (price as number) / eps.val : null;
   const bvps = eq && f.sharesOutstanding && f.sharesOutstanding > 0 ? eq.val / f.sharesOutstanding : null;
   const pb = okPrice && bvps && bvps > 0 ? (price as number) / bvps : null;
   const currentRatio = ca && cl && cl.val > 0 ? ca.val / cl.val : null;
-  const liabToEquity = liab && eq && eq.val > 0 ? liab.val / eq.val : null;
+  const liabToEquity = liab && eqForLiab && eqForLiab.val > 0 ? liab.val / eqForLiab.val : null;
   const e = f.epsDiluted;
   let epsCagr3y: number | null = null;
   if (e.length >= 4) { const a = e[e.length - 4], b = e[e.length - 1]; epsCagr3y = a.val > 0 && b.val > 0 ? (Math.pow(b.val / a.val, 1 / 3) - 1) * 100 : null; }
   const peg = pe !== null && epsCagr3y !== null && epsCagr3y > 0 ? pe / epsCagr3y : null;
-  const netNetPerShare = ca && liab && f.sharesOutstanding && f.sharesOutstanding > 0 ? (ca.val - liab.val) / f.sharesOutstanding : null;
+  const netNetPerShare = netNetAssets && netNetLiab && f.sharesOutstanding && f.sharesOutstanding > 0 ? (netNetAssets.val - netNetLiab.val) / f.sharesOutstanding : null;
   return { asOf: eq?.end ?? null, roe, netMargin, pe, pb, currentRatio, liabToEquity, epsCagr3y, peg, netNetPerShare, yearsPositiveEarnings: f.netIncome.slice(-10).filter((x) => x.val > 0).length };
 }
 
@@ -55,8 +66,8 @@ export function buildLenses(f: PersonaFacts, price: number | null): { derived: L
   const d = derive(f, price);
   const ni = f.netIncome.slice(-5);
   const consistent: number | null = ni.length >= 5 ? (ni.every((x) => x.val > 0) ? 1 : 0) : null;
-  const ltd = latest(f.longTermDebt), nic = latest(f.netIncome);
-  const debtYears = ltd && nic && nic.val > 0 ? ltd.val / nic.val : f.longTermDebt.length === 0 && nic && nic.val > 0 ? 0 : null;
+  const [ltd, nic] = samePeriod(f.longTermDebt, f.netIncome);
+  const debtYears = ltd && nic && nic.val > 0 ? ltd.val / nic.val : null; // no filed debt is unknown, not zero
   const buffett = tally("buffett", [
     c("roe", b("Return on equity", "תשואה על ההון"), b("at least 15%", "לפחות 15%"), d.roe, (v) => v >= 15, 1, "%"),
     c("margin", b("Net margin", "שולי רווח נקי"), b("at least 10%", "לפחות 10%"), d.netMargin, (v) => v >= 10, 1, "%"),
@@ -65,10 +76,11 @@ export function buildLenses(f: PersonaFacts, price: number | null): { derived: L
     judgment("moat", b("Durable moat", "יתרון תחרותי מתמשך"), b("A judgment about the business. No number measures it.", "שיפוט על העסק. אין מספר שמודד את זה.")),
     judgment("mos", b("Margin of safety", "מרווח ביטחון"), b("Needs your own estimate of value, which this checklist does not make.", "דורש הערכת שווי משלכם, שהרשימה הזו לא עושה.")),
   ]);
+  const [epsForMultiple, equityForMultiple] = samePeriod(f.epsDiluted, f.equity);
   const graham = tally("graham", [
     c("pe", b("Price to earnings", "מכפיל רווח"), b("at most 15", "לכל היותר 15"), d.pe, (v) => v <= 15, 1),
     c("pb", b("Price to book", "מחיר להון עצמי"), b("at most 1.5", "לכל היותר 1.5"), d.pb, (v) => v <= 1.5, 2),
-    c("pepb", b("P/E times P/B", "מכפיל רווח כפול מחיר להון"), b("at most 22.5", "לכל היותר 22.5"), d.pe !== null && d.pb !== null ? d.pe * d.pb : null, (v) => v <= 22.5, 1),
+    c("pepb", b("P/E times P/B", "מכפיל רווח כפול מחיר להון"), b("at most 22.5", "לכל היותר 22.5"), epsForMultiple && equityForMultiple && d.pe !== null && d.pb !== null ? d.pe * d.pb : null, (v) => v <= 22.5, 1),
     c("current", b("Current ratio", "יחס שוטף"), b("at least 2", "לפחות 2"), d.currentRatio, (v) => v >= 2, 2),
     c("earn", b("Years with positive earnings (up to 10)", "שנים עם רווח חיובי (עד 10)"), b("every year, at least 5 on file", "בכל שנה, לפחות 5 בדוחות"), f.netIncome.length >= 5 ? (d.yearsPositiveEarnings === Math.min(10, f.netIncome.length) ? 1 : 0) : null, (v) => v === 1, 0),
     d.netNetPerShare !== null && d.netNetPerShare <= 0 ? { id: "netnet", label: b("Net-net: price below 2/3 of (current assets minus all liabilities) per share", "נט-נט: מחיר מתחת ל-2/3 מ(נכסים שוטפים פחות כל ההתחייבויות) למניה"), rule: b("price below 2/3 of that value", "מחיר מתחת ל-2/3 מהערך"), value: "negative", status: "fail" as Status } :
