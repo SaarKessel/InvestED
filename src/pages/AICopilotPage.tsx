@@ -1,9 +1,13 @@
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AIChatCard } from "@/components/dashboard/AIChatCard";
 import { useAuth } from "@/context/useAuth";
 import { useLanguage } from "@/context/languageContext";
 import { Globe } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+
+import { isBotWorkspacePath, PAPER_REPLAY_ENABLED } from "@/lib/algo/botWorkspaceEntry";
+
+const AlgoWorkspace = PAPER_REPLAY_ENABLED ? lazy(() => import("@/pages/AlgoWorkspacePage")) : null;
 
 const HOME_PALETTES = ["lavender", "mist", "mint", "apricot", "rose", "periwinkle"] as const;
 
@@ -24,8 +28,16 @@ export default function AICopilotPage() {
     });
   }
   const canUseTools = !!user || guest;
+  const inAlgo = !!AlgoWorkspace && canUseTools && isBotWorkspacePath(pathname);
+  const lastAlgo = useRef(false);
+  const chatHost = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!PAPER_REPLAY_ENABLED) return;
+    if (lastAlgo.current && !inAlgo) chatHost.current?.querySelector<HTMLElement>("[data-algo-composer-entry]")?.focus({ preventScroll: true });
+    lastAlgo.current = inAlgo;
+  }, [inAlgo]);
   const nav = [{ path: "/research", key: "nav_research" }, { path: "/learn", key: "nav_learn" }, { path: "/calculator", key: "nav_calculator" }];
-  return (
+  const chat = (
     <div className="chat-shell orbit-shell" data-home={home || undefined} data-home-tint={home && tint !== null ? HOME_PALETTES[tint] : undefined} data-surface={canUseTools || loading ? "work" : "entry"}>
       <header className="orbit-header">
         <div className="orbit-header-inner">
@@ -39,7 +51,12 @@ export default function AICopilotPage() {
           <button type="button" onClick={toggleLanguage} aria-label={he ? t("nav_lang_en_label") : t("nav_lang_he_label")} className="chat-shell-action orbit-language"><Globe className="h-4 w-4" aria-hidden="true" />{he ? "EN" : "HE"}</button>
         </div>
       </header>
-      <main className="orbit-main"><AIChatCard onHomeEngage={changeHomeTint} homeTint={home && tint !== null ? HOME_PALETTES[tint] : undefined} /></main>
+      <main className="orbit-main"><AIChatCard onHomeEngage={changeHomeTint} homeTint={home && tint !== null ? HOME_PALETTES[tint] : undefined} suspended={inAlgo} /></main>
     </div>
   );
+  if (!AlgoWorkspace) return chat;
+  return <>
+    <div ref={chatHost} hidden={inAlgo} data-algo-chat-host>{chat}</div>
+    {inAlgo && <Suspense fallback={<p role="status" className="p-6">{he ? "טוען את מרחב האלגוטרייד…" : "Loading the algotrading workspace…"}</p>}><AlgoWorkspace /></Suspense>}
+  </>;
 }

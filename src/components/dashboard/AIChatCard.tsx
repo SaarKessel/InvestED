@@ -3,7 +3,7 @@ import { learningPrompt } from "@/lib/learningPrompt";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { isCareerLaunchRequest } from "@/lib/career/chatRoute";
 import { CopilotMark } from "./CopilotMark";
-import { Check, Clipboard, Mic, Square, RotateCcw, Volume2, VolumeX, ArrowUp, Paperclip } from "lucide-react";
+import { Check, Clipboard, Mic, Square, RotateCcw, Volume2, VolumeX, ArrowUp, Paperclip, ChartNoAxesCombined } from "lucide-react";
 import { useLanguage, LanguageOverride } from "@/context/languageContext";
 import { ChatAssetCards } from "./ChatAssetCards";
 import { ChatCalculationCard } from "./ChatCalculationCard";
@@ -27,6 +27,7 @@ import { ChatCompareChart } from "./ChatCompareChart";
 import { ChatToolPanel } from "./ChatToolPanel";
 import { ChatToolMenu, type ChatToolMenuHandle } from "./ChatToolMenu";
 import { toolForPath } from "./chatTools";
+import { BOT_WORKSPACE_PATH, PAPER_REPLAY_ENABLED } from "@/lib/algo/botWorkspaceEntry";
 import { openingLine } from "@/lib/copilot/toolKeywords";
 import { ChatConceptPractice } from "./ChatConceptPractice";
 import { isAdviceRefusal } from "@/lib/copilot/multiPart";
@@ -113,7 +114,7 @@ import { Loader } from "@/components/ui/easyui/Loader";
 const MIN_RETRIEVE_SCORE = 3;
 interface Message { ledger?: LedgerResult | null; dividends?: DividendResult | null; copyfund?: CopyFundResult | null; oos?: OosDeskResult | null; retrieved?: Passage[]; prov?: Provenance; agent?: { id: string | null; switchTo?: string }; deep?: { steps: number; reworded: boolean }; trace?: TraceStep[]; role: "user" | "copilot"; fileNote?: string; fromFile?: boolean; text: string; response?: CopilotResponse; careerLaunch?: boolean; siteCaps?: SiteCapability[]; desk?: DataDeskResult; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxResult | null; fxFailed?: boolean; symbol?: SymbolInfo; wb?: WbResult | null; filings?: FilingsResult | null; earnings?: EarningsAnswer | null; comparesec?: SecCompareResult | null; etf?: EtfResult | null; macro?: MacroResult | null; scenario?: ScenarioPart[]; marketsim?: MarketEventResult; historicalclose?: HistoricalClose | null; quote?: QuoteResult | null; companynews?: CompanyNewsResult | null; learnPath?: boolean; question?: string; knowledge?: KnowledgeItem[]; }
 
-export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { workstation?: boolean; onHomeEngage?: () => void; homeTint?: string } = {}) {
+export function AIChatCard({ workstation = false, onHomeEngage, homeTint, suspended = false }: { workstation?: boolean; onHomeEngage?: () => void; homeTint?: string; suspended?: boolean } = {}) {
   const { t, language, setLanguage } = useLanguage();
   const { setTheme } = useTheme();
   const { askCopilot, isAnalyzing, reset } = useAnalysis();
@@ -297,11 +298,11 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
   ];
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!workstation && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setQuestion("/"); composerRef.current?.focus(); }
+      if (!suspended && !workstation && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setQuestion("/"); composerRef.current?.focus(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [workstation]);
+  }, [suspended, workstation]);
   async function toggleHistory() {
     const next = !historyOpen; setHistoryOpen(next);
     if (next) {
@@ -931,6 +932,21 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint }: { wo
         </div>}
         <form onSubmit={submit} className="welcome-composer relative flex flex-wrap items-end gap-1 sm:flex-nowrap rounded-[1.75rem] border border-border/60 bg-muted/50 p-2 shadow-[0_8px_30px_-12px_hsl(var(--primary)/0.25)] transition-[border-color,box-shadow] duration-200 focus-within:border-primary/40 focus-within:shadow-[0_0_0_3px_hsl(var(--primary)/0.12),0_8px_30px_-12px_hsl(var(--primary)/0.35)]">
           <ChatToolMenu ref={menuRef} query={slashQuery ?? toolQuery} onQuery={slashQuery === null ? setToolQuery : (q) => setQuestion("/" + q)} hasAccount={!!user} onPlus={() => { if (slashQuery !== null || toolQuery !== null) closeTools(); else setToolQuery(""); }} onPick={closeTools} onAttach={openFilePicker} level={level} onLevel={changeLevel} onAction={(id) => { if (id === "signout") { ownerEpoch.current++; clearConversation(); setHistoryOpen(false); setConversations([]); void signOut(); } else { void toggleHistory(); } }} />
+          {PAPER_REPLAY_ENABLED && !workstation && <Link to={BOT_WORKSPACE_PATH} state={{ botReturnTo: location.pathname + location.search + location.hash }} data-algo-composer-entry aria-label={language === "he" ? "פתיחת מרחב האלגוטרייד" : "Open the algotrading workspace"} title={language === "he" ? "אלגוטרייד" : "Algotrading"} onClick={event => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            setToolQuery(null);
+            setDotOpen(false);
+            talkRef.current = false;
+            setTalk(false);
+            wantListening.current = false;
+            if (recognitionRef.current) {
+              recognitionRef.current.onresult = null;
+              recognitionRef.current.stop();
+              recognitionRef.current = null;
+              setListening(false);
+            }
+            if (speakingIdx !== null) { stopSpeaking(); setSpeakingIdx(null); }
+          }} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-primary/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"><ChartNoAxesCombined size={19} aria-hidden="true"/></Link>}
           <textarea ref={composerRef} rows={1} style={{ scrollbarWidth: "none" }} aria-label={home && !started ? (language === "he" ? "שאלו את הבוט" : "Ask the copilot") : t("copilot_input")} value={question} onChange={(event) => changeQuestion(event.target.value)} onKeyDown={(event) => { if (event.nativeEvent.isComposing) return; if (slashQuery !== null && !(event.key === "Enter" && event.shiftKey) && menuRef.current?.keyDown(event.key)) { event.preventDefault(); return; } if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder={home && !started ? (language === "he" ? "מה תרצו לחקור?" : "What would you like to explore?") : t("copilot_placeholder")} className="order-first max-h-40 min-h-11 w-full min-w-0 basis-full resize-none sm:order-none sm:w-auto sm:flex-1 sm:basis-0 bg-transparent px-2 py-2.5 text-[15px] leading-5 outline-none placeholder:text-muted-foreground/70" />
           <input ref={fileInput} type="file" accept="image/*,application/pdf" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => { void onFileChosen(e.target.files?.[0]); e.target.value = ""; }} />
           {canSpeak && SpeechCtor && <button type="button" onClick={toggleTalk} aria-pressed={talk} aria-label={t(talk ? "talk_stop" : "talk_start")} title={t(talk ? "talk_stop" : "talk_start")} className={`ms-auto sm:ms-0 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${talk ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}><Volume2 className="h-[18px] w-[18px]" strokeWidth={1.75} /></button>}

@@ -1,0 +1,78 @@
+/* Dedicated simulation desk only. No global theme changes. */
+.algo-desk {
+  --background: 216 33% 8%;
+  --foreground: 205 37% 94%;
+  --card: 215 31% 12%;
+  --card-foreground: var(--foreground);
+  --primary: 172 64% 67%;
+  --primary-foreground: 171 56% 8%;
+  --muted: 215 24% 17%;
+  --muted-foreground: 211 25% 72%;
+  --border: 214 24% 27%;
+  --ring: var(--primary);
+  --radius: .45rem;
+  color-scheme: dark;
+  color: hsl(var(--foreground));
+  background: radial-gradient(ellipse at 72% 0%, #142b35 0, transparent 38rem), #0a1018;
+}
+.algo-desk :is(h1,h2,h3,h4) { color: hsl(var(--foreground)); }
+.algo-desk :is(button,a,summary,input,textarea):focus-visible { outline: 2px solid #80e7d4; outline-offset: 3px; }
+.algo-mast { background: #0c141e; border-bottom: 1px solid #283747; }
+.algo-brand { color: #eef5fc; font-size: 17px; letter-spacing: .02em; font-weight: 500; }
+.algo-brand strong { color: #8ae3d3; }
+.algo-mark { display: grid; place-content: center; width: 34px; height: 34px; border: 1px solid #416b70; border-radius: 7px; background: #152b30; color: #9af2e0; }
+.algo-header-action { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding-inline: .7rem; border-radius: 7px; border: 1px solid #334656; color: #e2ebf5; font-size: .8125rem; font-weight: 650; }
+.algo-header-action:hover { background: #1b2b39; }
+.algo-intro { position: relative; isolation: isolate; padding: clamp(16px, 3.2vw, 38px); overflow: hidden; border: 1px solid #324759; border-radius: 13px 13px 0 0; background: linear-gradient(125deg,#101b2a,#132838); }
+.algo-intro::before { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; background-image: linear-gradient(0deg,#82d3d51f 1px,transparent 1px),linear-gradient(90deg,#82d3d51f 1px,transparent 1px); background-size: 24px 24px; mask-image: linear-gradient(110deg,transparent 46%,#000); }
+.algo-desk[dir="rtl"] .algo-intro::before { transform: scaleX(-1); }
+.algo-eyebrow { color: #a0ded4; font-size: .75rem; font-weight: 760; letter-spacing: .105em; text-transform: uppercase; }
+.algo-desk[dir="rtl"] .algo-eyebrow { letter-spacing: normal; }
+.algo-intro h1 { margin: .3rem 0 .45rem; font-size: clamp(1.75rem,4vw,3.25rem); font-weight: 780; line-height: 1.07; letter-spacing: -.035em; }
+.algo-intro h1:focus { outline: none; }
+.algo-intro-copy { max-width: 41rem; color: #c7d6e4; font-size: .9375rem; line-height: 1.5; }
+.algo-mode { margin-top: .8rem; display: flex; align-items: flex-start; gap: .45rem; color: #f4d7a0; font-size: .8125rem; }
+.algo-mode svg { flex: 0 0 auto; margin-top: 2px; }
+.algo-rail { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 0 0 1.3rem; border: 1px solid #324759; border-top: 0; border-radius: 0 0 12px 12px; background: #111d2a; }
+.algo-rail li { display: flex; min-height: 50px; gap: .5rem; align-items: center; padding: .55rem .8rem; color: #d2e0ec; font-size: .8125rem; line-height: 1.25; font-weight: 620; }
+.algo-rail li + li { border-inline-start: 1px solid #2a3e4e; }
+.algo-rail bdi { color: #8ae3d3; font: 650 .72rem ui-monospace,monospace; }
+.algo-desk #personal-bot { border-color: #2c3d4e; border-radius: 13px; background: #101925; margin-bottom: 1.5rem; }
+.algo-desk #personal-bot > h2 { margin-top: 0; }
+.algo-desk #personal-bot :is([data-bot-design],[data-bot-choices],[data-bot-result-panel]) { background: #141f2c; border-color: #314050; border-radius: 9px; }
+.algo-desk [data-bot-design] textarea { background: #0d1621; border-color: #405469; }
+.algo-desk [data-bot-design] textarea::placeholder { color: #a4b6c9; }
+.algo-desk [data-palette] { --bot-accent: #d0bdff; color: var(--bot-accent); border-color: #4e4765; border-radius: 9px; background: radial-gradient(ellipse at 100% 0%,#312e48,transparent 70%), #151c2b; }
+.algo-desk [data-palette="blue"] { --bot-accent: #9fd7fc; border-color: #365c76; background: radial-gradient(ellipse at 100% 0%,#21374d,transparent 70%), #141e2a; }
+.algo-desk [data-palette="green"] { --bot-accent: #9aebd0; border-color: #396156; background: radial-gradient(ellipse at 100% 0%,#1f4238,transparent 70%), #14232a; }
+.algo-desk [data-palette] [data-bot-name] { color: #eef5fc; }
+.algo-desk .algo-allocation-bar { display: flex; gap: 2px; height: 5px; margin: .5rem 0 .35rem; }
+.algo-allocation-bar i { flex-basis: 0; border-radius: 2px; background: #a6d9ff; }
+.algo-allocation-bar [data-sleeve="macd"] { background: #77d9bb; }
+.algo-desk [data-bot-choices] { padding: .8rem; }
+.algo-desk [data-bot-choices] fieldset + fieldset { margin-top: .4rem; }
+.algo-desk [data-bot-run-bar] { padding-top: .75rem; border-top: 1px solid #2b3d4e; }
+.algo-desk [data-bot-run-bar] button { padding-inline: 1rem; }
+.algo-desk [data-bot-replay] { background: #0b1420; border-color: #314959; border-radius: 9px; }
+.algo-desk [data-replay-balances] > div { background: #121e2b; border: 1px solid #283e4f; padding: .6rem .7rem; border-radius: 7px; }
+.algo-desk [data-replay-total] { font-size: clamp(1.25rem,2.6vw,2rem); color: #d9fff7; line-height: 1.22; }
+.algo-desk [data-desk-result-heading] { scroll-margin-top: 84px; }
+.algo-desk [data-desk-result-heading]:focus { outline: none; }
+.algo-desk [data-replay-chart-frame] { display: grid; grid-template-columns: minmax(0,1fr) min-content; align-items: stretch; gap: .45rem; }
+.algo-desk .algo-chart-axis { position: relative; padding-inline-end: 1px; min-width: 3rem; text-align: right; font-size: .625rem; font-variant-numeric: tabular-nums; color: #b6c9d9; line-height: 1; }
+.algo-desk .algo-chart-axis span { position: absolute; right: 0; transform: translateY(-50%); white-space: nowrap; }
+.algo-desk [data-replay-chart] { height: clamp(118px, 23vw, 242px); border-radius: 8px; border-color: #314653; background: #0e1a28; color: #8cebd5; }
+.algo-desk [data-replay-figure] :is([data-replay-legend],figcaption) { margin-top: .25rem; }
+@media (max-width: 430px) { .algo-rail li { padding-inline: .5rem; gap: .35rem; font-size: .74rem; } }
+@media (min-width: 900px) {
+  .algo-desk [data-bot-build-grid] { grid-template-columns: minmax(0,1.36fr) minmax(0,1fr); align-items: start; }
+  .algo-desk [data-bot-design] { grid-column: 1; grid-row: 1; }
+  .algo-desk [data-bot-choices] { grid-column: 1; grid-row: 2; }
+  .algo-desk [data-palette] { grid-column: 2; grid-row: 1 / span 2; }
+}
+
+@media (max-width: 539px) {
+  .algo-desk [data-bot-result-panel] { padding: .6rem; }
+  .algo-desk [data-bot-replay] { padding: .6rem; }
+  .algo-desk .algo-chart-axis { min-width: 2.5rem; }
+}

@@ -28,6 +28,8 @@ export interface SimOptions {
   slippagePct?: number;
   /** No order is filled on a bar dated on or before this (YYYY-MM-DD). Used by paper trading so past bars never trade. */
   tradeFromDate?: string;
+  /** Include virtual close-of-bar cash/holdings for offline replay. */
+  captureLedger?: boolean;
 }
 
 export interface SimAssumptions {
@@ -58,6 +60,13 @@ export interface OpenPosition {
   unrealizedPnl: number;
 }
 
+export type VirtualLedgerFrame = Readonly<{
+  cash: number;
+  positionValue: number;
+  opened: number;
+  closed: number;
+}>;
+
 export interface SimResult {
   assumptions: SimAssumptions;
   fillBasis: "next_open" | "next_close";
@@ -67,6 +76,7 @@ export interface SimResult {
   totalCosts: number;
   exposurePct: number;
   droppedPoints: number;
+  ledger?: readonly VirtualLedgerFrame[];
 }
 
 export class SimInputError extends RangeError {}
@@ -109,8 +119,10 @@ export function simulate(history: ReadonlyArray<Candle>, strategy: RuleStrategy,
   let barsInMarket = 0;
   const trades: Trade[] = [];
   const equity: PricePoint[] = [];
+  const ledger = options.captureLedger ? [] as VirtualLedgerFrame[] : undefined;
 
   for (let i = 0; i < bars.length; i++) {
+    let opened = 0, closed = 0;
     // Fill orders decided at the previous close, at this bar's open.
     if (i > 0) {
       const prev = bars[i - 1];
@@ -124,6 +136,7 @@ export function simulate(history: ReadonlyArray<Candle>, strategy: RuleStrategy,
           const fee = value * (a.commissionPct / 100) + a.commissionFixed;
           cash -= value + fee;
           shares = qty;
+          opened = 1;
           totalCosts += fee + qty * (px - fillPrice(i));
           entry = { date: bars[i].date, price: px, index: i, cost: fee + qty * (px - fillPrice(i)), cashOut: value + fee };
         }
@@ -148,11 +161,14 @@ export function simulate(history: ReadonlyArray<Candle>, strategy: RuleStrategy,
           barsHeld: i - entry.index,
         });
         shares = 0;
+        closed = 1;
         entry = null;
       }
     }
     if (shares > 0) barsInMarket += 1;
-    equity.push({ date: bars[i].date, close: cash + shares * bars[i].close });
+    const positionValue = shares * bars[i].close;
+    equity.push({ date: bars[i].date, close: cash + positionValue });
+    ledger?.push({ cash, positionValue, opened, closed });
   }
 
   const last = bars[bars.length - 1];
@@ -170,6 +186,7 @@ export function simulate(history: ReadonlyArray<Candle>, strategy: RuleStrategy,
     totalCosts: round(totalCosts, 2),
     exposurePct: bars.length ? round((barsInMarket / bars.length) * 100, 1) : 0,
     droppedPoints: run.droppedPoints,
+    ...(ledger ? { ledger } : {}),
   };
 }
 

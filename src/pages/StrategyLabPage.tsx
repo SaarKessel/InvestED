@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { motion } from "framer-motion";
 import { FlaskConical } from "lucide-react";
 import { Layout } from "@/components/layout/Layout";
@@ -8,6 +8,11 @@ import { StrategyDetail } from "@/components/strategyLab/StrategyDetail";
 import { StrategyCompare } from "@/components/strategyLab/StrategyCompare";
 import { RuleBuilderPanel } from "@/components/strategyLab/RuleBuilderPanel";
 import type { StrategyId } from "@/types";
+import { LOCAL_BOT_STUDIO } from "@/lib/algo/botWorkspaceEntry";
+
+const LocalPersonalBot = LOCAL_BOT_STUDIO
+  ? lazy(() => import("@/components/strategyLab/PersonalBotStudio").then((module) => ({ default: module.PersonalBotStudio })))
+  : null;
 
 /**
  * Phase 6: Strategy Lab - browse, search, filter, compare and
@@ -51,6 +56,9 @@ export default function StrategyLabPage() {
           </p>
         </motion.div>
 
+        {LocalPersonalBot && <Suspense fallback={null}><LocalPersonalBot /></Suspense>}
+
+        {LocalPersonalBot && <span id="strategy-catalog" tabIndex={-1} className="block" />}
         <StrategyExplorer
           selectedId={selectedId}
           onSelect={(id) => {
@@ -85,6 +93,7 @@ export default function StrategyLabPage() {
           </div>
         )}
 
+        {LocalPersonalBot && <span id="strategy-rule-builder" tabIndex={-1} className="block" />}
         <RuleBuilderPanel />
 
         <p className="mt-8 rounded-xl border border-border bg-muted/40 p-4 text-xs leading-6 text-muted-foreground">
