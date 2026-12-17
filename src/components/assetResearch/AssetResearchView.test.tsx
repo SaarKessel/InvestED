@@ -22,7 +22,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 function mount(language: "en" | "he" = "en") {
-  act(() => root.render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><LanguageProvider><LanguageOverride language={language}><AssetResearchView /></LanguageOverride></LanguageProvider></MemoryRouter>));
+  act(() => root.render(<MemoryRouter><LanguageProvider><LanguageOverride language={language}><AssetResearchView /></LanguageOverride></LanguageProvider></MemoryRouter>));
 }
 const input = () => host.querySelector<HTMLInputElement>("#asset-search")!;
 async function search(symbol: string) {
