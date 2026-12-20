@@ -25,15 +25,16 @@ export function ChatKnowledge({ items }: { items: KnowledgeItem[] }) {
   );
 }
 
-export function FeedbackButtons({ question, knowledgeIds, lang }: { question: string; knowledgeIds: string[]; lang: string }) {
+export function FeedbackButtons({ knowledgeIds, lang }: { knowledgeIds: string[]; lang: string }) {
   const { t } = useLanguage();
   const [sent, setSent] = useState<1 | -1 | null>(null);
-  async function rate(v: 1 | -1) { if (sent) return; setSent(v); const ok = await submitFeedback(question, v, knowledgeIds, lang); if (!ok) setSent(null); }
+  async function rate(v: 1 | -1) { if (sent) return; setSent(v); const ok = await submitFeedback(v, knowledgeIds, lang); if (!ok) setSent(null); }
   const base = "inline-flex items-center rounded p-1 text-muted-foreground hover:text-foreground disabled:opacity-100";
   return (
-    <span className="ms-3 inline-flex items-center gap-1 align-middle" role="group" aria-label={t("kb_rate")}>
+    <span className="ms-3 inline-flex items-center gap-1 align-middle" role="group" aria-label={t("kb_rate")} title={t("kb_rating_privacy")}>
       <button type="button" disabled={!!sent} onClick={() => void rate(1)} aria-label={t("kb_good")} title={t("kb_good")} className={`${base} ${sent === 1 ? "text-primary" : ""}`}><ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" /></button>
       <button type="button" disabled={!!sent} onClick={() => void rate(-1)} aria-label={t("kb_bad")} title={t("kb_bad")} className={`${base} ${sent === -1 ? "text-destructive" : ""}`}><ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" /></button>
+      <span className="sr-only">{t("kb_rating_privacy")}</span>
       {sent && <span className="text-[11px] text-muted-foreground">{t("kb_thanks")}</span>}
     </span>
   );

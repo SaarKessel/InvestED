@@ -97,7 +97,7 @@ import { type FxResult } from "@/lib/copilot/fxDesk";
 import { type MathDeskResult } from "@/lib/copilot/mathDesk";
 import { ChatLearnPath } from "./ChatLearnPath";
 import { ChatKnowledge, FeedbackButtons } from "./ChatKnowledge";
-import { searchKnowledge, recordGap } from "@/lib/knowledge/knowledgeClient";
+import { searchChatKnowledge } from "@/lib/knowledge/knowledgeClient";
 import { wantsKnowledgeLookup, type KnowledgeItem } from "@/lib/knowledge/knowledge";
 import { looksLikeLearningPathRequest } from "@/lib/copilot/learnDesk";
 import { type CalcDeskResult } from "@/lib/copilot/calcDesk";
@@ -778,11 +778,10 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint, suspen
     try {
       const turn = await askCopilot(text, botIdRef.current, historyRef.current);
       let knowledge: KnowledgeItem[] = [];
-      if (wantsKnowledgeLookup(turn.response.intent) && allowsConceptEvidence(text)) {
-        knowledge = await searchKnowledge(text);
-        if (!knowledge.length) void recordGap(text, turn.response.language, "no_hit");
+      if (user && wantsKnowledgeLookup(turn.response.intent) && allowsConceptEvidence(text)) {
+        knowledge = await searchChatKnowledge(text);
       }
-      const asked = turn.response.language === "he" ? "he" : "en";
+      const asked = /[א-ת]/.test(text) ? "he" : "en";
       // Nothing grounded the answer (no engine, no stored note, no concept): say so plainly instead of the vague fallback.
       if (isUnknownAnswer(turn.response.text) && !knowledge.length && wantsKnowledgeLookup(turn.response.intent)) turn.response = { ...turn.response, text: notKnownText(asked) };
       const mainText = turn.response.text;
@@ -881,7 +880,6 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint, suspen
       {started && (!messages.length || toolOpen) && <h1 className="sr-only">{t("chat_page_title")}</h1>}
       <div ref={scrollRef} data-orbit-thread aria-live="polite" aria-busy={isAnalyzing || isExplicitBusy} className={started ? "flex-1 space-y-6 pb-6" : ""}>
         {messages.map((message, index) => {
-          const response = message.response;
           return <div key={index} data-orbit-message={message.role} className={message.role === "user" ? "ms-auto w-fit max-w-[85%] rounded-3xl bg-[hsl(221_83%_44%)] px-4 py-2.5 text-sm leading-6 text-white [&_p]:text-white" : "group flex gap-3 text-sm leading-7"}>
             {message.role === "copilot" && <CopilotMark compact />}
             <div className="orbit-turn-content min-w-0 flex-1">
@@ -899,7 +897,7 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint, suspen
             {message.role === "copilot" && message.question && <ChatAlsoAsked question={message.question} answer={message.text} />}
             {message.role === "copilot" && message.question && (message.response?.intent === "educational_question" || message.response?.intent === "strategy_question") && !isUnknownAnswer(message.response.text) && message.response.text !== notKnownText(questionLang(message)) && !isAdviceRefusal(message.response.text) && <ChatConceptPractice key={message.question} question={message.question} />}
             {message.role === "copilot" && message.question && <ChatRelated question={message.question} onAsk={(q) => void send(q)} />}
-            {message.role === "copilot" && message.question && <FeedbackButtons question={message.question} knowledgeIds={(message.knowledge ?? []).map((k) => k.id)} lang={response?.language ?? "en"} />}
+            {user && message.role === "copilot" && message.question && <FeedbackButtons knowledgeIds={(message.knowledge ?? []).map((k) => k.id)} lang={questionLang(message)} />}
             </div>
           </div>;
         })}

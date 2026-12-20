@@ -2149,6 +2149,7 @@
   "kb_rate": "Rate this answer",
   "kb_good": "Helpful",
   "kb_bad": "Not helpful",
+  "kb_rating_privacy": "Sends your rating and linked source IDs, not your question.",
   "kb_thanks": "Thanks, noted",
   "kbo_title": "Knowledge desk",
   "kbo_denied": "This page is for the site owner.",

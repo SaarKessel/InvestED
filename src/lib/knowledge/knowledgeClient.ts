@@ -1,11 +1,9 @@
-import { safeSlice } from "@/lib/copilot/safeSlice";
 import { getSupabase } from "../account/supabaseClient";
-import { relevantHits, tokenizeQuestion, type KnowledgeItem } from "./knowledge";
+import { FIXED_CHECK_QUESTIONS, relevantHits, tokenizeQuestion, type KnowledgeItem } from "./knowledge";
 
 /** Best-effort: any failure returns an empty list so the chat never depends on this. */
-export async function searchKnowledge(question: string): Promise<KnowledgeItem[]> {
+async function loadRelevantKnowledge(question: string, tokens: string[]): Promise<KnowledgeItem[]> {
   try {
-    const tokens = tokenizeQuestion(question);
     if (!tokens.length) return [];
     const { data, error } = await getSupabase().rpc("search_knowledge", { tokens, lim: 5 });
     if (error || !Array.isArray(data)) return [];
@@ -13,16 +11,32 @@ export async function searchKnowledge(question: string): Promise<KnowledgeItem[]
   } catch { return []; }
 }
 
-export async function recordGap(question: string, lang: string, reason: "no_hit" | "thumbs_down"): Promise<void> {
-  try { await getSupabase().from("knowledge_gaps").insert({ question: safeSlice(question, 500), lang, reason }); } catch { /* best effort */ }
+/** Owner diagnostics ask the fixed, built-in check questions, not user chat. */
+export function searchKnowledge(question: string): Promise<KnowledgeItem[]> {
+  return FIXED_CHECK_QUESTIONS.includes(question) ? loadRelevantKnowledge(question, tokenizeQuestion(question)) : Promise.resolve([]);
 }
 
-export async function submitFeedback(question: string, rating: 1 | -1, knowledgeIds: string[], lang: string): Promise<boolean> {
+const CHAT_CONCEPTS = [
+  { matches: /\bbank of israel interest rate\b|ריבית בנק ישראל/u, tokens: ["interest", "israel", "ריבית", "ישראל"] },
+  { matches: /\bmanagement fees?\b|דמי ניהול/u, tokens: ["management", "fees", "דמי", "ניהול"] },
+  { matches: /\bpension fund yields?\b|תשוא(?:ת|ות) קרן פנסיה/u, tokens: ["pension", "yields", "פנסיה", "תשואות"] },
+] as const;
+
+/** Chat sends fixed topic words only. Relevance uses the original question locally. */
+export function searchChatKnowledge(question: string): Promise<KnowledgeItem[]> {
+  const clean = question.toLowerCase().normalize("NFKC");
+  const matches = CHAT_CONCEPTS.filter(entry => entry.matches.test(clean));
+  return matches.length === 1 ? loadRelevantKnowledge(question, [...matches[0].tokens]) : Promise.resolve([]);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export async function submitFeedback(rating: 1 | -1, knowledgeIds: string[], lang: string): Promise<boolean> {
+  if ((rating !== 1 && rating !== -1) || (lang !== "he" && lang !== "en")) return false;
   try {
-    const { error } = await getSupabase().from("answer_feedback").insert({ question: safeSlice(question, 1000), rating, knowledge_ids: knowledgeIds, lang });
-    if (error) return false;
-    if (rating === -1) await recordGap(question, lang, "thumbs_down");
-    return true;
+    const ids = [...new Set(knowledgeIds.filter(id => UUID.test(id)))].slice(0, 5);
+    // The legacy schema requires a non-null value. Never use the question.
+    const { error } = await getSupabase().from("answer_feedback").insert({ question: "", rating, knowledge_ids: ids, lang });
+    return !error;
   } catch { return false; }
 }
 
