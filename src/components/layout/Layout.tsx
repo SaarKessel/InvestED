@@ -5,12 +5,12 @@ import { useLanguage } from "@/context/languageContext";
 import { useEmbedded } from "./embed";
 
 /** One screen, like ChatGPT: a slim top bar and the content. No footer, no tabs. */
-export function Layout({ children }: { children: ReactNode }) {
+export function Layout({ children, showMarketTicker = true }: { children: ReactNode; showMarketTicker?: boolean }) {
   const embedded = useEmbedded();
   if (embedded) return <>{children}</>;
   return (
     <div className="flex min-h-screen flex-col">
-      <Navbar />
+      <Navbar showMarketTicker={showMarketTicker} />
       <main className="flex-1">{children}</main>
     </div>
   );

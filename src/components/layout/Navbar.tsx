@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/primitives";
 import { useLanguage } from "@/context/languageContext";
 
 /** Slim top bar: the emblem, the language and the theme. Everything else lives in the chat. */
-export function Navbar() {
+export function Navbar({ showMarketTicker = true }: { showMarketTicker?: boolean } = {}) {
   const { language, toggleLanguage, t } = useLanguage();
   return (
     <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl">
@@ -18,7 +18,7 @@ export function Navbar() {
           </Button>
         </div>
       </div>
-      <TickerStrip />
+      {showMarketTicker && <TickerStrip />}
     </header>
   );
 }

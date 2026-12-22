@@ -8,11 +8,12 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ToastProvider } from "@/components/ui/easyui/toast";
 import { Layout } from "@/components/layout/Layout";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
+const SqueezerPage = lazyWithRetry(() => import("@/features/squeezer/SqueezerPage"));
 const AICopilotPage = lazyWithRetry(() => import("@/pages/AICopilotPage"));
 
-function PageLoading() {
+function PageLoading({ showMarketTicker = true }: { showMarketTicker?: boolean } = {}) {
   return (
-    <Layout>
+    <Layout showMarketTicker={showMarketTicker}>
       <main className="container py-20" role="status" aria-live="polite">
         <div className="mx-auto h-8 w-48 animate-pulse rounded-lg bg-muted" />
         <span className="sr-only">Loading page</span>
@@ -31,6 +32,7 @@ export default function App() {
           <ToastProvider>
           <BrowserRouter>
             <Routes>
+              <Route path="/career-lab/squeezer" element={<Suspense fallback={<PageLoading showMarketTicker={false} />}><SqueezerPage /></Suspense>} />
               <Route path="*" element={<Suspense fallback={<PageLoading />}><AICopilotPage /></Suspense>} />
             </Routes>
           </BrowserRouter>

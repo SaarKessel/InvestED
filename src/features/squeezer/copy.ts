@@ -1,0 +1,77 @@
+import { definitions } from './engine';
+
+const englishCompany: Record<string, string> = { AAPL:'Apple', NVDA:'Nvidia', TSLA:'Tesla', MSFT:'Microsoft', AMZN:'Amazon', GOOGL:'Alphabet / Google' };
+const englishSignals: Record<string, string> = {
+ 'מוצר עם טכנולוגיה עתידנית':'a product with frontier technology', 'יכולת עתידנית':'a forward-looking capability',
+ 'בידול מול פתרון קיים':'a difference from an existing solution', 'הסבר על אופן הפעולה':'an explanation of how it works',
+ 'תיאור קצר וממוקד':'a short, specific description', 'שיטה טכנולוגית':'a technical method',
+ 'קהל יעד':'a target audience', 'מודל הכנסות':'a revenue model', 'תועלת ברורה':'a clear benefit',
+};
+
+const he = {
+ back:'למעבדת הקריירה', rules:'איך משחקים?', stockGame:'משחק מניות', heroLead:'תן למניה', heroEnd:'לזנק.',
+ intro:'שלושה רעיונות למניית היום. כמה גדול יהיה הסקוויז שלך?', daily:'מניית היום', closed:'המסחר נסגר', open:'המסחר פתוח',
+ simulated:'מחיר מדומה', jumping:'המניה מזנקת', record:'שיא חדש', selling:'לחץ מכירה', falling:'ירידת מחיר',
+ meter:'מד הסקוויז', three:'שלושת הניסיונות', now:'עכשיו', waiting:'ממתין', desk:'עמדת המשחק', summary:'סיכום המסחר',
+ done:'הושלמו שלושה ניסיונות', peakPrice:'מחיר השיא', peakMeter:'שיא הסקוויז', ledger:'סיכום שלושת הניסיונות',
+ replay:'שחק שוב', pitchTitle:'מה החברה תשיק?', placeholder:'כתוב כאן את הרעיון שלך…', inputLang:'עברית או אנגלית',
+ invalid:'כתוב רעיון כדי להתחיל. לא ניצלת ניסיון.', reacting:'השוק מגיב…', submit:'שגר את הרעיון',
+ reminder:'רעיון חזק יכול להזניק את המניה. רעיון חלש יכול להוריד אותה.', disclaimer:'משחק לימודי בלבד. אין כאן כסף אמיתי או ייעוץ השקעות.', close:'סגור',
+ opening:'פתיחה', why:'למה המניה זזה?', repeat:'הרעיון דומה מאוד לקודם. רק שיפור משמעותי יכול לדחוף שוב את המחיר למעלה.',
+ offCompany:'לא זוהה קשר ברור לחברה שנבחרה.', generic:'זוהה שדרוג כללי, בלי פירוט של יכולת או טכנולוגיה חדשה.',
+ keywords:'זוהו חזרות רבות או רשימת מונחים בלי הסבר.', noDetails:'לא זוהו מספיק פרטים שעשויים להפתיע את השוק.',
+ floor:'המחיר לא יכול לרדת מתחת לאפס.', neutral:'ההשפעה על המחיר ניטרלית.', newAngle:'נסה להוסיף דרך פעולה, שימוש או קהל יעד חדש.',
+ maximum:'הגעת למקסימום בכל חמשת המדדים.', resetMessage:'משחק חדש. המחיר אפס ולרשותך שלושה ניסיונות.',
+ rulesIntro:'בכל יום נבחרת מניה לפי שעון ישראל. המחיר המדומה מתחיל באפס. יש לך שלושה ניסיונות. השיא נשמר גם אם המניה יורדת בהמשך.',
+ rulesScore:'כל מדד שווה עד 20 נקודות. הניקוד מבוסס על מילים וצירופים בעברית ובאנגלית, בלי בינה מלאכותית. רעיון בלי קשר מזוהה לחברה מוגבל ל־34 נקודות. חזרה על רעיון בלי שיפור מורידה את הניקוד.',
+ rulesMove:'מעל 35 נקודות המחיר עולה, מתחת ל־35 הוא יורד, וב־35 הוא לא זז. הוא לא יורד מתחת לאפס. הניסיונות הראשונים משפיעים יותר, עם שינוי יומי קטן בעוצמת התגובה.',
+ rulesMeterStart:'המחיר ביחס ל־', rulesMeterEnd:'. זהו סולם משחק, לא אחוז תשואה או מדד שורט אמיתי. הטקסט לא נשלח מהדפדפן.',
+ factors:definitions.map(([label,tip],i)=>[label,tip,[
+  'חיבור מפתיע או מוצר ששונה ממה שכבר מוכר.', 'הסבר פשוט של המוצר, אופן הפעולה או התועלת.',
+  'יכולת שחורגת משדרוג שגרתי.', 'שיטה, רכיב או דרך פעולה שאפשר לתאר.', 'קהל, בעיה, הכנסות או קשר למוצר של החברה.',
+ ][i]]),
+ company:(_ticker:string,name:string)=>name,
+ signal:(signal:string)=>signal,
+ attempt:(n:number)=>`ניסיון ${n}`, step:(n:number)=>`ניסיון ${n} מתוך 3`, score:(n:number)=>`ניקוד הרעיון: ${n} מתוך 100`,
+ pitchHelp:(name:string)=>`כתוב רעיון ל${name}. הסבר בפשטות איך הוא עובד ומה חדש בו.`,
+ adjusted:(n:number)=>`ניקוד לפני התאמה: ${n} מתוך 100.`, detected:(found:string)=>`זוהו: ${found}.`, relate:(name:string)=>`נסה לקשור את הרעיון למוצר או לתחום של ${name}.`,
+ chartDescription:(prices:string[])=>`גרף מחיר. מחיר הפתיחה: 0 דולר.${prices.map((v,i)=>` אחרי ניסיון ${i+1}: ${v} דולר.`).join('')}`,
+ verdict:(peak:number):string=>peak>=235?'סקוויז ענק':peak>=130?'סקוויז חזק':peak>=50?'סקוויז בינוני':peak>0?'סקוויז קטן':'בלי סקוויז הפעם',
+ announce:(turn:number,price:number,move:number)=>`ניסיון ${turn}: מחיר ${price} דולר. ${move>0?'עלייה של '+move:move<0?'ירידה של '+Math.abs(move):'ללא שינוי'}. ${turn===3?'המסחר נסגר.':'אפשר להמשיך לניסיון הבא.'}`,
+};
+export type SqueezerCopy=typeof he;
+const en:SqueezerCopy = {
+ back:'Career Lab', rules:'How to play', stockGame:'Stock game', heroLead:'Make the stock', heroEnd:'jump.',
+ intro:'Three ideas for the stock of the day. How high can you push the squeeze?', daily:'Stock of the day', closed:'Session closed', open:'Session open',
+ simulated:'Simulated price', jumping:'Price jumping', record:'New high', selling:'Selling pressure', falling:'Price drop',
+ meter:'Squeeze meter', three:'Three attempts', now:'Now', waiting:'Waiting', desk:'Pitch desk', summary:'Session recap',
+ done:'All three attempts completed', peakPrice:'Peak price', peakMeter:'Peak squeeze', ledger:'Three-attempt recap',
+ replay:'Play again', pitchTitle:'What will the company launch?', placeholder:'Write your idea here…', inputLang:'Hebrew or English',
+ invalid:'Enter an idea to start. This did not use an attempt.', reacting:'The market is reacting…', submit:'Pitch your idea',
+ reminder:'A strong idea can raise the price. A weak one can lower it.', disclaimer:'Educational game only. No real money or investment advice.', close:'Close',
+ opening:'Open', why:'Why did the price move?', repeat:'This idea is very similar to a previous one. It needs a meaningful improvement to lift the price again.',
+ offCompany:'The game did not find a clear link to the featured company.', generic:'The game found a general upgrade without a new capability or technology.',
+ keywords:'The game found repeated words or a list of terms without an explanation.', noDetails:'The game did not find enough detail to surprise the market.',
+ floor:'The price cannot go below zero.', neutral:'The idea did not move the price.', newAngle:'Try adding a new method, use, or audience.',
+ maximum:'You reached the maximum in all five categories.', resetMessage:'New game. The price is zero and you have three attempts.',
+ rulesIntro:'A stock is chosen each day using Israel time. The simulated price starts at zero. You have three attempts. Your high is kept even if the price falls.',
+ rulesScore:'Each category is worth up to 20 points. The game matches Hebrew or English words and phrases, with no AI model. Ideas without a clear company link are capped at 34. Repeating an idea without improving it lowers its score.',
+ rulesMove:'Above 35 points the price rises, below 35 it falls, and at 35 it stays put. The price cannot go below zero. Earlier attempts have more impact, with a small daily change in price sensitivity.',
+ rulesMeterStart:'Simulated price relative to ', rulesMeterEnd:'. This is a game scale, not a return or a real short-interest measure. Your text stays in the browser.',
+ factors:[
+  ['Creativity','Try a change the company is not already known for, rather than a routine upgrade.','A surprising connection or a product unlike a familiar one.'],
+  ['Clarity','Try stating what the product does, how it works, or why it helps in one sentence.','A plain explanation of what it does, how it works, or why it helps.'],
+  ['Futurism','Try adding a capability beyond an everyday upgrade.','A capability beyond an everyday upgrade.'],
+  ['Technology','Try naming a component and explaining what it does.','A method, component, or process you can describe.'],
+  ['Entrepreneurship','Try naming who needs it and which problem it solves.','An audience, a problem, a business model, or a link to the company.'],
+ ],
+ company:(ticker)=>englishCompany[ticker]||ticker,
+ signal:(signal)=>englishSignals[signal]||'specific detail',
+ attempt:(n)=>`Attempt ${n}`, step:(n)=>`Attempt ${n} of 3`, score:(n)=>`Pitch score: ${n} out of 100`,
+ pitchHelp:(name)=>`Pitch an idea for ${name}. Explain how it works and what is new.`,
+ adjusted:(n)=>`Score before adjustment: ${n} out of 100.`, detected:(found)=>`The game found: ${found}.`, relate:(name)=>`Try tying the idea to a product or area that ${name} works in.`,
+ chartDescription:(prices)=>`Simulated price chart. Opening price: 0 dollars.${prices.map((v,i)=>` After attempt ${i+1}: ${v} dollars.`).join('')}`,
+ verdict:(peak)=>peak>=235?'Huge squeeze':peak>=130?'Strong squeeze':peak>=50?'Moderate squeeze':peak>0?'Small squeeze':'No squeeze this time',
+ announce:(turn,price,move)=>`Attempt ${turn}: price ${price} dollars. ${move>0?'Up '+move:move<0?'Down '+Math.abs(move):'No change'}. ${turn===3?'Session closed.':'You can enter your next idea.'}`,
+};
+export const copyFor=(language:'he'|'en')=>language==='he'?he:en;
