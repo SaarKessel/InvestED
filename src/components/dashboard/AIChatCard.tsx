@@ -44,11 +44,13 @@ import { needsDatedCompanyPrice, needsSingleCompany, type CompanyNewsResult, typ
 import { symbolFromText } from "@/lib/copilot/dividendDesk";
 import { unsupportedFxRequest } from "@/lib/copilot/fxDesk";
 import { unsupportedWbRequest } from "@/lib/copilot/worldBankDesk";
+import { mentionsExactSales, sourceGate } from "@/lib/copilot/exactSalesSource";
+import pinnedSales from "@/lib/copilot/exactSalesPinnedFacts.json";
 import { clarificationText, planExplicitRequest } from "@/lib/copilot/engineRelease";
 import { isUnknownAnswer, notKnownText } from "@/lib/copilot/groundedAnswer";
 import { allowsConceptEvidence, retrieve, type Passage } from "@/lib/search/retrieve";
 import { critique, findConflicts } from "@/lib/intelligence/critique";
-import { describePlan, decompose } from "@/lib/copilot/decompose";
+import { describePlan, decompose, splitParts } from "@/lib/copilot/decompose";
 import { recordTrace } from "@/lib/intelligence/traceStore";
 import { isDeepRequest, runDeepResearch, stepsForLevel, stripTrigger } from "@/lib/copilot/deepResearch";
 import { describeRun } from "@/lib/copilot/plan";
@@ -112,7 +114,7 @@ import { Loader } from "@/components/ui/easyui/Loader";
 
 /** Minimum BM25 score for a retrieved passage to be shown; weaker matches are noise. */
 const MIN_RETRIEVE_SCORE = 3;
-interface Message { ledger?: LedgerResult | null; dividends?: DividendResult | null; copyfund?: CopyFundResult | null; oos?: OosDeskResult | null; retrieved?: Passage[]; prov?: Provenance; agent?: { id: string | null; switchTo?: string }; deep?: { steps: number; reworded: boolean }; trace?: TraceStep[]; role: "user" | "copilot"; fileNote?: string; fromFile?: boolean; text: string; response?: CopilotResponse; careerLaunch?: boolean; siteCaps?: SiteCapability[]; desk?: DataDeskResult; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxResult | null; fxFailed?: boolean; symbol?: SymbolInfo; wb?: WbResult | null; filings?: FilingsResult | null; earnings?: EarningsAnswer | null; comparesec?: SecCompareResult | null; etf?: EtfResult | null; macro?: MacroResult | null; scenario?: ScenarioPart[]; marketsim?: MarketEventResult; historicalclose?: HistoricalClose | null; quote?: QuoteResult | null; companynews?: CompanyNewsResult | null; learnPath?: boolean; question?: string; knowledge?: KnowledgeItem[]; }
+interface Message { exactSales?: Extract<Awaited<ReturnType<typeof sourceGate>>, {kind:"exact"}>; ledger?: LedgerResult | null; dividends?: DividendResult | null; copyfund?: CopyFundResult | null; oos?: OosDeskResult | null; retrieved?: Passage[]; prov?: Provenance; agent?: { id: string | null; switchTo?: string }; deep?: { steps: number; reworded: boolean }; trace?: TraceStep[]; role: "user" | "copilot"; fileNote?: string; fromFile?: boolean; text: string; response?: CopilotResponse; careerLaunch?: boolean; siteCaps?: SiteCapability[]; desk?: DataDeskResult; calc?: CalcDeskResult; math?: MathDeskResult; fx?: FxResult | null; fxFailed?: boolean; symbol?: SymbolInfo; wb?: WbResult | null; filings?: FilingsResult | null; earnings?: EarningsAnswer | null; comparesec?: SecCompareResult | null; etf?: EtfResult | null; macro?: MacroResult | null; scenario?: ScenarioPart[]; marketsim?: MarketEventResult; historicalclose?: HistoricalClose | null; quote?: QuoteResult | null; companynews?: CompanyNewsResult | null; learnPath?: boolean; question?: string; knowledge?: KnowledgeItem[]; }
 
 export function AIChatCard({ workstation = false, onHomeEngage, homeTint, suspended = false }: { workstation?: boolean; onHomeEngage?: () => void; homeTint?: string; suspended?: boolean } = {}) {
   const { t, language, setLanguage } = useLanguage();
@@ -382,8 +384,49 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint, suspen
     const source = { en: "Previous arithmetic result and fixed math parser", he: "תוצאת החישוב הקודם ומנתח חשבון קבוע" };
     return { message: { role: "copilot", text: math.ok ? (he ? "המשכתי מתוצאת החישוב הקודם:" : "I used the previous calculation result:") : (he ? "לא התקבלה תוצאה לחישוב הזה." : "This calculation has no result."), math, prov: math.ok ? { state: "calculated", source } : undefined }, scalar: math.ok ? math.value ?? null : null };
   }
+  async function strictSalesReply(text: string): Promise<Message | null> {
+    const sales = await sourceGate(text, async (ticker) => pinnedSales[ticker]);
+    if (sales.kind === "pass") return null;
+    const he = /[א-ת]/.test(text);
+    if (sales.kind === "concept") {
+      const definition = he
+        ? "מכירות נטו הן מכירות לאחר ניכוי החזרות והנחות. לדוגמה, אם המכירות היו 100 דולר וההחזרות וההנחות היו 10 דולר, המכירות נטו הן 90 דולר. המונח מחזור מכירות לא תמיד מציין אם מדובר בברוטו או בנטו, לכן בודקים את הכותרת בדוח."
+        : "Net sales are sales after returns and discounts. For example, $100 in gross sales minus $10 in returns and discounts leaves $90 in net sales.";
+      const extra = sales.topic === "profit" ? (he ? " רווח נקי הוא מה שנותר אחרי ההוצאות והמסים, והוא יכול לכלול גם סעיפים שאינם מכירות." : " Net profit accounts for expenses, taxes and other income; it is not net sales.")
+        : sales.topic === "total" ? (he ? " סך ההכנסות עשוי לכלול מקורות נוספים מעבר למכירות נטו. קוראים את השורה המדויקת בכל דוח." : " Total revenue can include sources beyond net sales. Use the exact line in the statement.") : "";
+      return { role: "copilot", text: definition + extra };
+    }
+    if (sales.kind === "withhold") return { role: "copilot", text: he ? "אין לי נתון מכירות נטו מאומת לבקשה הזו. לא אציג נתון הכנסות במקומו." : "I don't have a verified net sales figure for that request. I won't substitute revenue." };
+    const name = sales.ticker === "AAPL" ? (he ? "אפל" : "Apple") : (he ? "וולמארט" : "Walmart");
+    const value = new Intl.NumberFormat("en-US").format(sales.value);
+    return { role: "copilot", exactSales: sales, text: he ? `המכירות נטו של ${name} בשנת הכספים 2026: ${value} דולר, כפי שדווח בדוח השנתי.` : `${name} reported ${value} USD in net sales for fiscal year 2026.` };
+  }
   /** Long questions with an engine part run as an ordered plan; everything else is answered as one question. */
   async function dispatch(text: string, priorScalar: number | null, epoch: number) {
+    if (mentionsExactSales(text)) {
+      // Preserve only a clearly independent, bounded calculation. Never use a sales figure
+      // as an arithmetic input, and never send an unverified sales part to another route.
+      const parts = !isDeepRequest(text) && text.length <= 1800 ? splitParts(text) : [];
+      const salesPart = parts.length === 2 ? parts.findIndex(mentionsExactSales) : -1;
+      if (salesPart !== -1 && !mentionsExactSales(parts[1 - salesPart])) {
+        const mathText = parts[1 - salesPart];
+        const mathPlan = planQuestion(mathText);
+        if (mathPlan.route === "math" && mathPlan.math?.ok) {
+          const sales = await strictSalesReply(parts[salesPart]);
+          if (sales && scalarEpoch.current === epoch) {
+            const calculated: Message[] = [];
+            await answerOne(mathText, message => calculated.push(message), mathPlan);
+            if (scalarEpoch.current === epoch) {
+              setMessages(current => [...current, ...(salesPart === 0 ? [sales, ...calculated] : [...calculated, sales])]);
+            }
+          }
+          return;
+        }
+      }
+      const sales = await strictSalesReply(text);
+      if (sales && scalarEpoch.current === epoch) setMessages(current => [...current, sales]);
+      return;
+    }
     if (!isDeepRequest(text)) {
       const explicit = planExplicitRequest(text, lastCompany.current?.symbol ?? null);
       if (explicit) {
@@ -884,7 +927,8 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint, suspen
             {message.role === "copilot" && <CopilotMark compact />}
             <div className="orbit-turn-content min-w-0 flex-1">
             {message.role === "copilot" && <p className="orbit-turn-label" aria-hidden="true">InvestED</p>}
-            {message.role === "copilot" && message.response ? <ChatLinkedText text={message.text} onAsk={(q) => void send(q)} /> : <p dir={/[א-ת]/.test(message.text) ? "rtl" : "ltr"} className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.text}</p>}
+            {message.exactSales ? <p dir={/[א-ת]/.test(message.text) ? "rtl" : "ltr"} className="break-words">{message.text.split(new Intl.NumberFormat("en-US").format(message.exactSales.value))[0]}<bdi dir="ltr">{new Intl.NumberFormat("en-US").format(message.exactSales.value)}</bdi>{message.text.split(new Intl.NumberFormat("en-US").format(message.exactSales.value))[1]}</p> : message.role === "copilot" && message.response ? <ChatLinkedText text={message.text} onAsk={(q) => void send(q)} /> : <p dir={/[א-ת]/.test(message.text) ? "rtl" : "ltr"} className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.text}</p>}
+            {message.exactSales && <a data-exact-sales-filing={message.exactSales.ticker} href={message.exactSales.statement} target="_blank" rel="noreferrer" className="text-primary underline">{/[א-ת]/.test(message.text) ? "דוח רווח והפסד ב־SEC" : "SEC income statement"} · <bdi dir="ltr">{message.exactSales.period.end}</bdi></a>}
             {message.siteCaps && <ChatSiteLaunch capabilities={message.siteCaps} />}
             {message.careerLaunch && <Link to="/career-lab" className="mt-3 inline-block rounded-lg border border-primary px-3 py-2 text-xs font-bold text-primary">{t("career_chat_open")}</Link>}
             {!inPanel(index) && visuals(message)}
