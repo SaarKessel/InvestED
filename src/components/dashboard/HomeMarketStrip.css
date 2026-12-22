@@ -1,0 +1,68 @@
+.home-market-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  inline-size: min(100%, 39rem);
+  min-inline-size: 0;
+  min-block-size: 2.25rem;
+  margin: 0 auto 0.875rem;
+  padding-inline: 0.38rem;
+  overflow: hidden;
+  border: 1px solid #755932;
+  border-top-color: #b58a4d;
+  border-radius: 0.6rem;
+  background: #231c16;
+  color: #fff4e2;
+  box-shadow: 0 6px 20px -16px #32210b;
+}
+.home-market-strip__quotes { flex: 1 1 0; min-inline-size: 0; overflow: hidden; }
+.home-market-strip__meta {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 0.36rem;
+  white-space: nowrap;
+  color: #e3ceb2;
+  font-size: 0.68rem;
+  line-height: 1.2;
+  margin-inline-start: auto;
+}
+.home-market-strip__meta a { color: #f6cc86; text-decoration: underline; text-underline-offset: 0.13em; }
+.home-market-strip__toggle {
+  flex: 0 0 auto;
+  min-block-size: 1.75rem;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid #a77b3e;
+  border-radius: 0.35rem;
+  color: #fff0d4;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+.home-market-strip[data-open="true"] .home-market-strip__toggle {
+  order: 2;
+  min-inline-size: 1.65rem;
+  padding: 0;
+  border-color: transparent;
+  color: #e3ceb2;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1;
+}
+.home-market-strip[data-open="true"] .home-market-strip__meta {
+  border-inline-start: 1px solid #755932;
+  padding-inline-start: 0.36rem;
+}
+.home-market-strip__toggle:hover { background: #45321e; }
+.home-market-strip :is(button, a):focus-visible { outline: 2px solid #ffe4ae; outline-offset: 1px; }
+.home-market-strip__frame { display: block; inline-size: 100%; block-size: 2.15rem; border: 0; color-scheme: dark; }
+.home-market-strip__frame[data-layout="static"] { block-size: 7.4rem; }
+@media (forced-colors: active) {
+  .home-market-strip, .home-market-strip__meta, .home-market-strip__toggle { color: CanvasText; border-color: CanvasText; }
+  .home-market-strip__meta a { color: LinkText; }
+}
+@media (max-width: 360px) {
+  .home-market-strip[data-layout="tape"][data-open="true"] { gap: 0.2rem; padding-inline: 0.28rem; }
+  .home-market-strip[data-open="true"] .home-market-strip__toggle { min-inline-size: 1.5rem; }
+  .home-market-strip[data-open="true"] .home-market-strip__meta { gap: 0.23rem; padding-inline-start: 0.24rem; }
+  .home-market-strip__frame[data-layout="tape"] { inline-size: 128.2%; zoom: 0.78; block-size: 2.74rem; }
+}

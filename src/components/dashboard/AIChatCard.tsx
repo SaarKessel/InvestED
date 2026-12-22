@@ -66,6 +66,7 @@ import { runMemoryCommand } from "@/lib/memory/memoryChat";
 import { ChatSidebar, type SidebarMode } from "./ChatSidebar";
 import { isSaved, loadSaved, removeSaved, toggleSaved, type SavedAnswer } from "@/lib/copilot/savedAnswers";
 import { ChatLinkedText } from "./ChatLinkedText";
+import { HomeMarketStrip } from "./HomeMarketStrip";
 import { type TraceStep } from "@/lib/copilot/planner";
 import { routeRequest } from "@/lib/intelligence/router";
 import { VoiceOrb } from "./VoiceOrb";
@@ -910,6 +911,7 @@ export function AIChatCard({ workstation = false, onHomeEngage, homeTint, suspen
           <h1 className="sr-only">{language === "he" ? "עוזר המחקר שלכם" : "Your research copilot"}</h1>
         </div>
       )}
+      {centralOrb && <HomeMarketStrip he={language === "he"} />}
       {user && <ChatSidebar open={historyOpen} onClose={() => setHistoryOpen(false)} onNew={clearConversation}
         conversations={conversations} onOpenConversation={(id) => void openConversation(id)} onDeleteConversation={(id) => void removeConversation(id)}
         saved={saved} onAskSaved={(q) => void send(q)} onRemoveSaved={(id) => setSaved(removeSaved(user.id, id))}
