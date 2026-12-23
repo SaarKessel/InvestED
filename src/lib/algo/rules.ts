@@ -13,6 +13,8 @@ import type { PricePoint } from "../backtest/performance.js";
 export type Rule =
   | { kind: "rsi_below"; period: number; level: number }
   | { kind: "rsi_above"; period: number; level: number }
+  | { kind: "rsi_cross_below"; period: number; level: number }
+  | { kind: "rsi_cross_above"; period: number; level: number }
   | { kind: "macd_cross_up"; fast: number; slow: number; signal: number }
   | { kind: "macd_cross_down"; fast: number; slow: number; signal: number }
   | { kind: "sma_cross_up"; fast: number; slow: number }
@@ -57,7 +59,7 @@ const whole = (n: number) => Number.isInteger(n) && n >= 1 && n <= 500;
 
 export function checkRule(rule: Rule): RuleCheck {
   const bad = (en: string, he: string): RuleCheck => ({ ok: false, reason: { en, he } });
-  if (rule.kind === "rsi_below" || rule.kind === "rsi_above") {
+  if (rule.kind === "rsi_below" || rule.kind === "rsi_above" || rule.kind === "rsi_cross_below" || rule.kind === "rsi_cross_above") {
     // RSI needs at least 2 bars of changes to be defined; period 1 never stabilizes (trading-signals), so a strategy with it would silently never fire.
     if (!whole(rule.period) || rule.period < 2) return bad("RSI period must be a whole number from 2 to 500", "תקופת RSI חייבת להיות מספר שלם בין 2 ל-500");
     if (!Number.isFinite(rule.level) || rule.level <= 0 || rule.level >= 100) return bad("RSI level must be between 0 and 100", "רמת RSI חייבת להיות בין 0 ל-100");
@@ -102,6 +104,11 @@ export function ruleFlags(rule: Rule, points: PricePoint[]): Flags {
       return rsiSeries(points, rule.period).map((v) => (v === null ? null : v < rule.level));
     case "rsi_above":
       return rsiSeries(points, rule.period).map((v) => (v === null ? null : v > rule.level));
+    case "rsi_cross_below":
+    case "rsi_cross_above": {
+      const rsi = rsiSeries(points, rule.period);
+      return crossFlags(rsi, rsi.map(() => rule.level), rule.kind === "rsi_cross_above");
+    }
     case "macd_cross_up":
     case "macd_cross_down": {
       const m = macdSeries(points, rule.fast, rule.slow, rule.signal);

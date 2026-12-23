@@ -1,43 +1,50 @@
-import { useEffect, useRef } from "react";
-import { ArrowLeft, ArrowRight, CircuitBoard, FlaskConical, Globe } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Globe } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useLanguage } from "@/context/languageContext";
 import { botWorkspaceReturn } from "@/lib/algo/botWorkspaceEntry";
+import { WikiBotHistoryPanel } from "@/components/strategyLab/WikiBotHistoryPanel";
 import { PersonalBotStudio } from "@/components/strategyLab/PersonalBotStudio";
+import { AlgoPromptBuilder } from "@/components/strategyLab/AlgoPromptBuilder";
+import type { PaperDraft } from "@/lib/algo/strategyDraft";
 import "./algo-workspace.css";
+import "./algo-gold.css";
 
 export default function AlgoWorkspacePage() {
   const { dir, language, toggleLanguage, t } = useLanguage();
   const { state } = useLocation();
   const he = language === "he";
-  const heading = useRef<HTMLHeadingElement>(null);
+  const shell = useRef<HTMLDivElement>(null);
+  const lab = useRef<HTMLHeadingElement>(null);
+  const [preset,setPreset]=useState<PaperDraft>();
+  const [open,setOpen]=useState<"preset"|"custom"|null>(null);
   const Back = he ? ArrowRight : ArrowLeft;
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
-    heading.current?.focus({ preventScroll: true });
+    shell.current?.querySelector<HTMLElement>("#algo-title")?.focus({preventScroll:true});
   }, []);
-  const steps = he ? ["עיצוב", "אסטרטגיה וסיכון", "תיק מדומה"] : ["Design", "Strategy and risk", "Virtual portfolio"];
-  return <div data-algo-workspace dir={dir} className="algo-desk min-h-screen">
-    <header className="algo-mast sticky top-0 z-20">
-      <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
-        <div className="algo-brand hidden items-center gap-2.5 min-[540px]:flex"><span className="algo-mark"><CircuitBoard size={18} aria-hidden="true"/></span><bdi dir="ltr">InvestED <strong>Algo</strong></bdi></div>
-        <div className="flex w-full justify-between gap-2 min-[540px]:w-auto min-[540px]:justify-end">
-          <Link replace to={botWorkspaceReturn(state)} data-algo-return className="algo-header-action"><Back size={16} aria-hidden="true"/>{he ? "חזרה ל־InvestED" : "Back to InvestED"}</Link>
-          <button type="button" onClick={toggleLanguage} aria-label={he ? t("nav_lang_en_label") : t("nav_lang_he_label")} className="algo-header-action min-w-11 justify-center"><Globe size={15} aria-hidden="true"/>{he ? "EN" : "HE"}</button>
+  useEffect(() => {
+    if (!open) return;
+    lab.current?.scrollIntoView?.({block:"start",behavior:"instant"});
+    lab.current?.focus({preventScroll:true});
+  }, [open,preset]);
+  return <div ref={shell} data-algo-workspace data-algo-gold dir={dir}>
+    <section className="chat-shell orbit-shell algo-home" data-home="true" data-surface="work" aria-label={he ? "בניית אסטרטגיית אלגוטרייד" : "Build an algotrading strategy"}>
+      <header className="orbit-header">
+        <div className="orbit-header-inner">
+          <Link replace to={botWorkspaceReturn(state)} data-algo-return className="algo-home-back"><Back size={16} aria-hidden="true"/>{he ? "חזרה ל־InvestED" : "Back to InvestED"}</Link>
+          <button type="button" onClick={toggleLanguage} aria-label={he ? t("nav_lang_en_label") : t("nav_lang_he_label")} className="chat-shell-action orbit-language"><Globe size={15} aria-hidden="true"/>{he ? "EN" : "HE"}</button>
         </div>
+      </header>
+      <main className="orbit-main"><AlgoPromptBuilder onDraftChange={()=>setOpen(null)} onApply={p=>{setPreset(p);setOpen(p.strategy === "custom_rsi" || p.strategy === "custom_macd" ? "custom" : "preset");}} onManual={()=>{if(open === "preset"){lab.current?.scrollIntoView?.({block:"start",behavior:"instant"});lab.current?.focus({preventScroll:true});}else setOpen("preset");}} /></main>
+    </section>
+    <section className="algo-desk" hidden={!open} aria-labelledby="algo-lab-title">
+      <div className="mx-auto max-w-[1240px] px-3 py-5 sm:px-6 sm:py-8">
+        <h2 className="sr-only" id="algo-lab-title" ref={lab} tabIndex={-1}>{he ? "הסימולטור ההיסטורי" : "Historical paper simulator"}</h2>
+        <div hidden={open !== "preset"}><PersonalBotStudio standalone preset={preset?.strategy === "custom_rsi" || preset?.strategy === "custom_macd" ? undefined : preset}/></div>
+        {open === "custom" && (preset?.strategy === "custom_rsi" || preset?.strategy === "custom_macd") && <div data-custom-paper-lab className="mb-4"><WikiBotHistoryPanel custom={preset.custom} customMacd={preset.macd} preset={preset} strategy={preset.strategy === "custom_macd" ? "macd" : "rsi"} split="even" risk={preset.risk} name={preset.strategy === "custom_macd" ? (he ? "אסטרטגיית MACD מותאמת" : "Custom MACD strategy") : (he ? "אסטרטגיית RSI מותאמת" : "Custom RSI strategy")}/></div> }
+        <button type="button" className="algo-header-action" onClick={()=>{setOpen(null);shell.current?.querySelector<HTMLElement>("#algo-title")?.focus();window.scrollTo({top:0,behavior:"instant"});}}>{he ? "חזרה לטיוטת האסטרטגיה" : "Back to strategy draft"}</button>
       </div>
-    </header>
-    <main className="mx-auto max-w-[1240px] px-3 py-5 sm:px-6 sm:py-8">
-      <section className="algo-intro" aria-labelledby="algo-title">
-        <div className="algo-eyebrow"><span className="min-[540px]:hidden">InvestED Algo <span aria-hidden="true">/</span>{" "}</span>{he ? "מעבדת סימולציה" : "Simulation desk"}</div>
-        <h1 id="algo-title" tabIndex={-1} ref={heading}>{he ? "מרחב האלגוטרייד" : "Algotrading workspace"}</h1>
-        <p className="algo-intro-copy">{he ? "עצבו בוט, בחרו אסטרטגיה וגודל עסקה, וצפו בתיק מדומה בגרף אינטראקטיבי." : "Design a bot, choose its strategy and trade size, and watch its virtual portfolio on an interactive chart."}</p>
-        <div className="algo-mode"><FlaskConical size={16} aria-hidden="true"/><p data-algo-demo-note>{he ? "סימולציה בלבד. אין נתוני שוק חיים ואין מסחר אמיתי." : "Simulation only. No live market data or real trades."}</p></div>
-      </section>
-      <ol className="algo-rail" aria-label={he ? "שלבי העבודה" : "Workflow"}>
-        {steps.map((step, i) => <li key={step}><bdi dir="ltr">0{i + 1}</bdi><span>{step}</span></li>)}
-      </ol>
-      <PersonalBotStudio standalone />
-    </main>
+    </section>
   </div>;
 }

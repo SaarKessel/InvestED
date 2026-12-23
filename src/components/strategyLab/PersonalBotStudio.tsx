@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDownRight, Bot, ChartNoAxesCombined, FlaskConical, Play, SlidersHorizontal, Sparkles } from "lucide-react";
 import { BotPortfolioReplay } from "./BotPortfolioReplay";
 import { WikiBotHistoryPanel } from "./WikiBotHistoryPanel";
@@ -9,6 +9,8 @@ import { BOT_RISK_SIZES, type BotRisk } from "@/lib/algo/botSimulation";
 import { DEMO_RULES } from "@/lib/algo/botDemo";
 import { BOT_DEMO_ASSUMPTIONS, BOT_SCENARIOS, type BotScenario } from "@/lib/algo/botScenarios";
 import { createBotAllocationRunner, resolveBotWeights, type runBotAllocation, type BotSplit, type BotStrategyChoice } from "@/lib/algo/botAllocation";
+
+import type { PaperDraft } from "@/lib/algo/strategyDraft";
 
 const palettes = {
   violet: "border-violet-500/30 bg-gradient-to-br from-violet-500/15 via-violet-500/5 to-background text-violet-800 dark:text-violet-200",
@@ -32,7 +34,7 @@ function EquityLine({ title, values }: { title: string; values: readonly number[
   </svg>;
 }
 
-export function PersonalBotStudio({ standalone = false }: { standalone?: boolean } = {}) {
+export function PersonalBotStudio({ standalone = false, preset }: { standalone?: boolean; preset?: PaperDraft } = {}) {
   const { language, t } = useLanguage();
   const he = language === "he";
   const label = (key: string) => t(`bot_studio_${key}`);
@@ -62,6 +64,10 @@ export function PersonalBotStudio({ standalone = false }: { standalone?: boolean
   const [replayOpen, setReplayOpen] = useState(false);
   const [layout, setLayout] = useState<"auto" | "cards" | "compact">("auto");
   const [detail, setDetail] = useState<"quick" | "guided">("quick");
+  useLayoutEffect(() => {
+    if (!preset || (preset.strategy === "custom_rsi" || preset.strategy === "custom_macd") || !standalone) return;
+    setStrategy(preset.strategy); setSplit(preset.split); setRisk(preset.risk); setLastRun(null); setReplayOpen(false);
+  }, [preset, standalone]);
   const parsed = interpretDesign(prompt);
   const { recognized, ignoredTrading } = parsed;
   const appearance = { ...parsed.appearance, layout: layout === "auto" ? parsed.appearance.layout : layout };
@@ -148,7 +154,7 @@ export function PersonalBotStudio({ standalone = false }: { standalone?: boolean
             </details>
         </div>
       </div>
-      {standalone && <WikiBotHistoryPanel strategy={strategy} split={split} risk={risk} name={appearance.name ?? label("default_name")} />}
+      {standalone && <WikiBotHistoryPanel preset={preset} strategy={strategy} split={split} risk={risk} name={appearance.name ?? label("default_name")} />}
       <div data-bot-run-bar className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <button className={`${primary} inline-flex items-center gap-2`} type="button" onClick={run}><Play size={15} aria-hidden="true"/>{label("run_scenarios")}</button>
         <p data-bot-caveat className="min-w-0 text-xs leading-5 text-muted-foreground">{label("note")}</p>

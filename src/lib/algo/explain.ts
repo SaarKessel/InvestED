@@ -25,6 +25,14 @@ export function explainRule(rule: Rule): RuleExplanation {
         ],
       };
     }
+    case "rsi_cross_below":
+    case "rsi_cross_above": {
+      const above = rule.kind === "rsi_cross_above";
+      return { title: { en: `RSI(${rule.period}) crosses ${above ? "above" : "below"} ${rule.level}`, he: `RSI(${rule.period}) חוצה ${above ? "מעל" : "מתחת ל"} ${rule.level}` }, steps: [
+        { en: "Use the Wilder RSI from two consecutive recorded closes.", he: "משווים את RSI לפי ווילדר בשתי סגירות מתועדות רצופות." },
+        { en: `Signal only when RSI moves from ${above ? "at or below" : "at or above"} ${rule.level} to strictly ${above ? "above" : "below"} it.`, he: `האות מתקבל רק כש־RSI עובר מסגירה שבה היה ${above ? "ברמה הזו או נמוך ממנה" : "ברמה הזו או גבוה ממנה"} לסגירה שבה הוא ${above ? "גבוה ממנה" : "נמוך ממנה"}.` },
+      ] };
+    }
     case "macd_cross_up":
     case "macd_cross_down": {
       const up = rule.kind === "macd_cross_up";

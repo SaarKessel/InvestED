@@ -1,7 +1,7 @@
 import type { CandleDatum } from "../../types/index";
 import type { VirtualLedgerFrame } from "./backtest";
 import { buildReportCard } from "./reportCard";
-import { DEFAULT_STRATEGY, MACD_CROSS_STRATEGY } from "./rules";
+import { DEFAULT_STRATEGY, MACD_CROSS_STRATEGY, type RuleStrategy } from "./rules";
 
 const BUILT_IN = { rsi: DEFAULT_STRATEGY, macd: MACD_CROSS_STRATEGY } as const;
 export type BotStrategy = keyof typeof BUILT_IN;
@@ -38,7 +38,12 @@ export interface BotSimulationResultV1 {
 export const BOT_DEMO_ASSUMPTIONS = Object.freeze({ startingCash: 10_000, positionPct: 25, commissionPct: 0.1, slippagePct: 0.15 });
 
 export function runBotSimulation(input: BotSimulationInputV1): BotSimulationResultV1 {
-  const card = buildReportCard(input.candles, BUILT_IN[input.strategy ?? "rsi"], { ...BOT_DEMO_ASSUMPTIONS, positionPct: BOT_RISK_SIZES[input.risk ?? "medium"], captureLedger: true });
+  return simulatePaperRules(input, BUILT_IN[input.strategy ?? "rsi"]);
+}
+
+/** Controlled rules are validated by the existing simulator; no free text enters this boundary. */
+export function simulatePaperRules(input: BotSimulationInputV1, rules: RuleStrategy): BotSimulationResultV1 {
+  const card = buildReportCard(input.candles, rules, { ...BOT_DEMO_ASSUMPTIONS, positionPct: BOT_RISK_SIZES[input.risk ?? "medium"], captureLedger: true });
   const strategy = card.strategy.status === "computed" ? card.strategy.value : null;
   const drawdown = strategy?.maxDrawdown;
   return {
