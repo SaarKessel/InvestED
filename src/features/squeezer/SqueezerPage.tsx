@@ -5,7 +5,7 @@ import { useLanguage } from '@/context/languageContext';
 import { copyFor, type SqueezerCopy } from './copy';
 import './squeezer.css';
 import coilArt from './coil.svg';
-import { marketDay, benchmark, pct, money, format, words, transition } from './engine';
+import { marketDay, pct, money, format, words, transition } from './engine';
 
 type Pitch = ReturnType<typeof transition>;
 type Featured = ReturnType<typeof marketDay>;
@@ -18,27 +18,27 @@ function Icon({name,size=20}:{name:string,size?:number}) {
  };
  return <svg viewBox="0 0 24 24" width={size} height={size} fill="none" aria-hidden="true"><path d={paths[name]} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
-function Chart({rows,phase,eventKind,copy}:{rows:Pitch[],phase:number,eventKind:string,copy:SqueezerCopy}) {
+function Chart({rows,phase,eventKind,copy,ceiling}:{rows:Pitch[],phase:number,eventKind:string,copy:SqueezerCopy,ceiling:number}) {
  const el = useRef<HTMLCanvasElement>(null);
- const latest = useRef({rows,phase,eventKind,copy});
- latest.current={rows,phase,eventKind,copy};
+ const latest = useRef({rows,phase,eventKind,copy,ceiling});
+ latest.current={rows,phase,eventKind,copy,ceiling};
  const draw=()=>{
   const canvas=el.current;
   if(!canvas)return;
   const ctx=canvas.getContext('2d'),r=canvas.getBoundingClientRect();
   if(!ctx||!r.width||!r.height)return;
-  const {rows:data,phase:t,eventKind:kind,copy:labels}=latest.current;
+  const {rows:data,phase:t,eventKind:kind,copy:labels,ceiling:max}=latest.current;
   const w=r.width,h=r.height,dpr=Math.min(globalThis.devicePixelRatio||1,3);
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   }
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   const left=w<400?30:34,right=w-14,top=12,bottom=h-23;
-  const x=(i:number)=>left+(right-left)*i/3, y=(v:number)=>bottom-v/benchmark*(bottom-top);
+  const x=(i:number)=>left+(right-left)*i/3, y=(v:number)=>bottom-v/max*(bottom-top);
   const compact=w<400;
   const mono='ui-monospace, SFMono-Regular, Consolas, monospace';
   ctx.font=`10px ${mono}`;ctx.textBaseline='middle';ctx.textAlign='right';
-  for(const n of compact?[350,175,0]:[350,280,210,140,70,0]){
+  for(const n of (compact?[1,.5,0]:[1,.8,.6,.4,.2,0]).map(f=>Math.round(f*max))){
    const yy=y(n);ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.strokeStyle=n===0?'#53618d':'#26334e';ctx.stroke();
    ctx.fillStyle='#a9b6d9';ctx.fillText(String(n),left-8,yy);
   }
@@ -83,21 +83,21 @@ function Chart({rows,phase,eventKind,copy}:{rows:Pitch[],phase:number,eventKind:
   ctx.beginPath();ctx.arc(last.x,last.y,4.3,0,Math.PI*2);ctx.fillStyle=tone;ctx.fill();
   canvas.dataset.ready='yes';
  };
- useLayoutEffect(draw,[rows,phase,eventKind,copy]);
+ useLayoutEffect(draw,[rows,phase,eventKind,copy,ceiling]);
  useEffect(()=>{
   if(!el.current||typeof ResizeObserver==='undefined')return;
   const ro=new ResizeObserver(draw);ro.observe(el.current);return()=>ro.disconnect();
  },[]);
  const label=copy.chartDescription(rows.map(r=>format.format(r.price)));
- return <><canvas className="sq-canvas" role="img" aria-label={label} ref={el}/><svg className="sq-chart-fallback" aria-hidden="true" viewBox="0 0 380 110" preserveAspectRatio="none"><path d="M30 13H363M30 48H363M30 85H363M30 13V85M141 13V85M252 13V85M363 13V85" fill="none" stroke="#344367" strokeWidth="1"/><circle cx="30" cy="85" r="10" fill="#77bfff44"/><circle cx="30" cy="85" r="4" fill="#a6cfff"/><g fill="#a9b6d9" fontFamily="monospace" fontSize="9"><text x="2" y="16">350</text><text x="2" y="51">175</text><text x="14" y="87">0</text><text x="134" y="100">01</text><text x="245" y="100">02</text><text x="352" y="100">03</text></g></svg></>;
+ return <><canvas className="sq-canvas" role="img" aria-label={label} ref={el}/><svg className="sq-chart-fallback" aria-hidden="true" viewBox="0 0 380 110" preserveAspectRatio="none"><path d="M30 13H363M30 48H363M30 85H363M30 13V85M141 13V85M252 13V85M363 13V85" fill="none" stroke="#344367" strokeWidth="1"/><circle cx="30" cy="85" r="10" fill="#77bfff44"/><circle cx="30" cy="85" r="4" fill="#a6cfff"/><g fill="#a9b6d9" fontFamily="monospace" fontSize="9"><text x="2" y="16">{ceiling}</text><text x="2" y="51">{Math.round(ceiling/2)}</text><text x="14" y="87">0</text><text x="134" y="100">01</text><text x="245" y="100">02</text><text x="352" y="100">03</text></g></svg></>;
 }
 function Feedback({row,company,copy}:{row:Pitch;company:string;copy:SqueezerCopy}){
  const found=row.signals.map(copy.signal).join(', ');
  const total=row.factors.reduce((a,b)=>a+b,0);
- let why=row.repeat?copy.repeat:!row.relevant?copy.offCompany:row.generic?copy.generic:row.soup?copy.keywords:found?copy.detected(found):copy.noDetails;
+ let why=row.revision?copy.revision:row.repeat?copy.repeat:!row.relevant?copy.offCompany:row.soup?copy.keywords:found?copy.detected(found):copy.noDetails;
  if(row.score!==total)why+=` ${copy.adjusted(total)}`;
  if(!row.gain)why+=row.score<35?` ${copy.floor}`:row.score===35?` ${copy.neutral}`:'';
- const tip=!row.relevant?copy.relate(company):row.repeat?copy.newAngle:row.factors.every(v=>v===20)?copy.maximum:copy.factors[row.factors.indexOf(Math.min(...row.factors))][1];
+ const tip=!row.relevant?copy.relate(company):row.repeat&&!row.revision?copy.newAngle:row.factors.every(v=>v===20)?copy.maximum:copy.factors[row.factors.indexOf(Math.min(...row.factors))][1];
  return <div className="sq-feedback" id="sq-feedback">
   <div className="sq-feedback-head"><h3>{copy.why}</h3><bdi dir="ltr" aria-label={copy.score(row.score)}>{row.score}<span> / 100</span></bdi></div>
   <div className="sq-rubric">{copy.factors.map(([title],i)=><div className="sq-factor" key={title}><span>{title}</span><bdi dir="ltr">{row.factors[i]}<em>/20</em></bdi><div aria-hidden="true"><i style={{width:`${row.factors[i]*5}%`}}/></div></div>)}</div>
@@ -120,11 +120,11 @@ export default function SqueezerPage(){
  const last=history[history.length-1],count=history.length,attempt=busy?count:Math.min(count+1,3),closed=count===3&&!busy;
  const before=history[count-2]?.price||0;
  const price=last?Math.round(before+last.gain*phase):0;
- const peak=history.reduce((a,row,i)=>Math.max(a,(i===count-1&&busy)?price:row.price),0), peakPct=pct(peak);
+ const peak=history.reduce((a,row,i)=>Math.max(a,(i===count-1&&busy)?price:row.price),0), peakPct=pct(peak,featured.ceiling),pricePct=pct(price,featured.ceiling);
  const record=!!last&&last.gain>0&&last.price>Math.max(0,...history.slice(0,-1).map(p=>p.price));
  const eventKind=!last?'idle':last.gain<0?'down':record?'peak':last.gain>0?'up':'flat';
  const previous=history[busy?count-2:count-1];
- const verdict=copy.verdict(peak);
+ const verdict=copy.verdict(peak,featured.ceiling);
  useEffect(()=>()=>cancelAnimationFrame(timer.current),[]);
  useEffect(()=>{if(closed){result.current?.focus({preventScroll:true});if(motion('(max-width: 760px)'))desk.current?.scrollIntoView({block:'start',behavior:'auto'});}},[closed]);
  function launch(){
@@ -184,10 +184,10 @@ export default function SqueezerPage(){
         {!record&&last?.gain<0&&<span className="sq-record sq-loss">{busy?copy.selling:copy.falling}</span>}
        </div>
       </div>
-      <div className="sq-chart"><span className="sq-scanline" aria-hidden="true"/><Chart rows={history} phase={phase} eventKind={eventKind} copy={copy}/></div>
+      <div className="sq-chart"><span className="sq-scanline" aria-hidden="true"/><Chart rows={history} phase={phase} eventKind={eventKind} copy={copy} ceiling={featured.ceiling}/></div>
       <div className="sq-squeeze">
-       <div className="sq-meter-label"><span>{copy.meter}</span><bdi dir="ltr" id="sq-meter">{pct(price)}%</bdi></div>
-       <div className="sq-meter-line" aria-hidden="true"><span style={{width:`${pct(price)}%`}}/></div>
+       <div className="sq-meter-label"><span>{copy.meter}</span><bdi dir="ltr" id="sq-meter">{pricePct}%</bdi></div>
+       <div className="sq-meter-line" aria-hidden="true"><span style={{width:`${pricePct}%`}}/></div>
       </div>
       <div className="sq-attempts" aria-label={copy.three}>{[0,1,2].map(i=>{
        const row=history[i],active=i===attempt-1&&!closed,settled=!!row&&!(busy&&i===count-1);
@@ -220,7 +220,7 @@ export default function SqueezerPage(){
     <p>{copy.rulesIntro}</p>
     <ul>{copy.factors.map(([label,,rule])=><li key={label}><strong>{label}:</strong> {rule}</li>)}</ul>
     <p>{copy.rulesScore}</p><p>{copy.rulesMove}</p>
-    <p><strong>{copy.meter}:</strong> {copy.rulesMeterStart}<bdi dir="ltr">$350</bdi>{copy.rulesMeterEnd}</p>
+    <p><strong>{copy.meter}:</strong> {copy.rulesMeterStart}<bdi dir="ltr">{money(featured.ceiling)}</bdi>{copy.rulesMeterEnd}</p>
    </dialog>
   </section>
  </div></Layout>;
